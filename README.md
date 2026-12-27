@@ -85,6 +85,12 @@ a strict same-origin CSP meta tag and works standalone.
 Work lands through pull requests with required CI — see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
+## Data
+
+The digits in `public/data/mnist-*.bin` are a subset of MNIST by Yann LeCun and
+Corinna Cortes, licensed
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
 ## License
 
 [MIT](LICENSE)
