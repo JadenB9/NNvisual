@@ -21,9 +21,9 @@ computed live by models running in vanilla JavaScript.
   handwriting from a dataset you draw yourself.
 - **Image detection — `cnn.html`.** A 97%-test-accuracy convnet, stage by
   stage: learned kernels, live feature maps, pooling, flatten, vote. Scan mode
-  runs the convolution in slow motion with the patch × kernel arithmetic; a
+  runs the convolution in slow motion with the pixel × weight arithmetic; a
   kernel playground lets you convolve your drawing with hand-edited kernels.
-- **Language models — `transformer.html`.** A 115k-parameter char-GPT trained
+- **Language models — `transformer.html`.** A 112,512-parameter char-GPT trained
   on Shakespeare generates text token by token. Attention arcs and the causal
   QK^T triangle are clickable down to single scores; the 65 character
   embeddings are PCA-projected live (vowels, capitals, digits visibly
@@ -35,12 +35,16 @@ computed live by models running in vanilla JavaScript.
   every step, with classifier-free guidance you control. The latent tab
   encodes 1,000 digits through a 2-D autoencoder bottleneck into a plane you
   can drag to decode.
-  Sampling is deterministic, so **copy link** shares a URL
+  Sampling is deterministic, so **Copy link to this digit** shares a URL
   (`#digit=5&seed=12&steps=15&guidance=2`) that regrows the exact same digit.
 
 Every page works at phone width with touch drawing, and the clickable
 canvases (sample digits, feature maps, the attention matrix, the denoising
 film, the latent plane) are reachable and operable from the keyboard.
+
+The figures on the first page come from the same models. `npm run figures`
+works them out from the shipped weights and writes them to
+`public/js/pages/home-figures.js`, so that page loads no model.
 
 ## How it's built
 
@@ -51,7 +55,7 @@ film, the latent plane) are reachable and operable from the keyboard.
 - **Models are trained offline, reproducibly** by the numpy scripts in
   `training/` (each gradient-checks itself before running), then shipped as
   fp16 binaries in `public/data/weights/` with stratified MNIST subsets.
-- **CI proves the site tells the truth.** `tests/` holds 58 tests: numerical
+- **CI proves the site tells the truth.** `tests/` holds the checks: numerical
   gradient checks, a conv reference implementation, transformer causality —
   and golden-fixture gates where the JS engine must reproduce the numpy
   trainers' outputs, clear accuracy thresholds on held-out digits, and
@@ -69,7 +73,8 @@ npm run lint
 public/           the deployable site (static, self-contained)
   js/engine/      the math: tensor ops, mlp, conv, transformer, diffusion
   js/pages/       one controller per demo
-  js/ui/          draw box, heatmaps, bars, charts
+  js/ui/          draw box, heatmaps, bars, charts, plot axes, theme
+  fonts/          STIX Two and Atkinson Hyperlegible Next, with their licenses
   data/           mnist subsets + fp16 model weights
 training/         numpy trainers + dataset packer (python3 + numpy only)
 tests/            engine tests + golden gates pinning JS to the trainers
@@ -82,6 +87,10 @@ docs/PLAN.md      the build plan and per-demo visualization specs
 (`scripts/sync-to-site.sh`), where Cloudflare Pages serves it. Every page ships
 a strict same-origin CSP meta tag and works standalone.
 
+Browsers keep the scripts for up to four hours, so every page, `js/ui` and
+`js/pages` module and stylesheet is asked for with the same `?v=` number. Raise
+it everywhere when one of them changes; a test fails if they differ.
+
 Work lands through pull requests with required CI — see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
@@ -90,6 +99,12 @@ Work lands through pull requests with required CI — see
 The digits in `public/data/mnist-*.bin` are a subset of MNIST by Yann LeCun and
 Corinna Cortes, licensed
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Fonts
+
+STIX Two Text (The STIX Fonts Project Authors) and Atkinson Hyperlegible Next
+(Braille Institute of America), both under the SIL Open Font License 1.1. The
+site has its own copy of Atkinson at `/fonts/`, so the sync leaves that one out.
 
 ## License
 

@@ -1,16 +1,34 @@
 import { fetchWeights } from '../engine/weights.js';
 import { Transformer } from '../engine/transformer.js';
 import { mulberry32 } from '../engine/rng.js';
-import { drawHeat } from '../ui/heat.js';
-import { Bars } from '../ui/bars.js';
-import { nucleus, argmax, rankOf, keptCount } from './sampling.js';
-import { segButton, showLoadError } from '../ui/controls.js';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=3';
+import { fit, keepDrawn, sans, serif } from '../ui/plot.js?v=3';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=3';
+import { Bars } from '../ui/bars.js?v=3';
+import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=3';
+import { segButton, showLoadError } from '../ui/controls.js?v=3';
+import { parseLink, buildLink, copyLink } from '../ui/link.js?v=3';
+import { bindKeys } from '../ui/keys.js?v=3';
 
 const $ = (id) => document.getElementById(id);
-const show = (ch) => (ch === '\n' ? '⏎' : ch === ' ' ? '␣' : ch);
+const show = (ch) => (ch === '\n' ? '¶' : ch === ' ' ? '␣' : ch);
+const percent = (p) => `${(p * 100).toFixed(1)}%`;
+const number = (v, places = 3) => v.toFixed(places).replace('-', '−');
 
 const MEAN = -1;               // head picker value for "average of this layer's heads"
 const FALLBACK_PROMPT = 'ROMEO:';
+
+// what a shared link carries: the prompt, the sampling dials, the seed and how
+// many tokens to regrow with them
+const LINK = {
+    prompt: { text: 64 },
+    temp: { num: [0.2, 1.6] },
+    topk: { oneOf: ['0', '5', '10', '20'] },
+    topp: { oneOf: ['0', '0.95', '0.9', '0.8'] },
+    greedy: { oneOf: ['1'] },
+    seed: { int: [1, 999999] },
+    n: { int: [0, 400] },
+};
 
 const state = {
     model: null,
@@ -32,12 +50,15 @@ const state = {
     lastLogits: null,  // raw logits behind it, before temperature
     sampled: null,     // token drawn from lastProbs, or null if nothing was drawn from it
     attnCache: null,
-    rand: mulberry32(Date.now() & 0xffffff),
+    seed: 0,           // every reset draws a new one; a link carries it
+    rand: null,
     pca: null,
 };
 
 let nextBars = null;
 let highlightEmb = () => {};   // assigned by buildEmbMap
+let redrawEmb = () => {};      // assigned by buildEmbMap
+let redrawCos = () => {};      // assigned by buildCosExplorer
 
 // The vocabulary contains "&" and "'", so page text is built from nodes
 // rather than innerHTML.
@@ -62,31 +83,77 @@ function setLine(el, parts) {
         const w = await fetchWeights('./data/weights/transformer-ref.bin', (got, total) => {
             const pct = total ? Math.round((got / total) * 100) : 0;
             fill.style.width = `${pct}%`;
-            text.textContent = `fetching transformer… ${pct}%`;
+            text.textContent = `Loading the model, ${pct}%`;
         });
         state.model = new Transformer(w);
         state.valLoss = w.meta.valLoss;
+        state.size = Object.values(w.tensors).reduce((n, t) => n + t.data.length, 0);
     } catch (err) {
         showLoadError(text, err);
         throw err;
     }
     $('loader').classList.add('done');
-    $('net-status').textContent =
-        `char-gpt · ${state.model.vocab} vocab · ${state.model.nLayer}×${state.model.nHead} heads · val loss ${state.valLoss}`;
+    $('net-status').textContent = `${state.size.toLocaleString('en-US')} parameters in ${state.model.nLayer} layers of `
+        + `${state.model.nHead} heads. Validation loss ${state.valLoss}.`;
 
     nextBars = new Bars($('next-bars'), Array(10).fill(''));
     buildHeadPicker();
     computePca();
     buildEmbMap();
     buildCosExplorer();
-    resetText();
+    const link = readLinkState();
+    resetText(link.seed);
+    // a shared link: regrow the same tokens from the same seed
+    for (let i = 0; i < (link.n || 0); i++) advance();
+    if (link.n) refresh(true);
+    keepDrawn($('attn-matrix'), renderAttn);
+    keepDrawn($('chips'), drawArcs);
     requestAnimationFrame(loop);
 })();
 
+// ---------- shareable settings ----------
+function readLinkState() {
+    const got = parseLink(location.hash, LINK);
+    if (got.prompt != null) {
+        $('prompt').value = got.prompt;
+        syncPreset();
+    }
+    if (got.temp != null) {
+        state.temperature = got.temp;
+        $('temp').value = String(got.temp);
+        $('temp-out').textContent = got.temp.toFixed(1);
+    }
+    if (got.topk) {
+        state.topK = parseInt(got.topk, 10);
+        $('topk').value = got.topk;
+    }
+    if (got.topp) {
+        state.topP = parseFloat(got.topp);
+        $('topp').value = got.topp;
+    }
+    if (got.greedy) setGreedy(true);
+    return got;
+}
+
+function linkHash() {
+    const v = {
+        prompt: $('prompt').value,
+        temp: state.temperature.toFixed(1),
+        topk: String(state.topK),
+        topp: String(state.topP),
+        seed: String(state.seed),
+        n: String(Math.min(400, state.tokens.length - state.promptLen)),
+    };
+    if (state.greedy) v.greedy = '1';
+    return buildLink(v);
+}
+
 // ---------- generation ----------
-function resetText() {
+function resetText(seed = null) {
     const m = state.model;
     if (!m) return;
+    state.seed = seed || 1 + Math.floor(Math.random() * 999999);
+    state.rand = mulberry32(state.seed);
     const typed = [...$('prompt').value];
     let tokens = m.encode($('prompt').value);
     const note = $('prompt-note');
@@ -94,24 +161,26 @@ function resetText() {
     if (tokens.length === 0) {
         tokens = m.encode(FALLBACK_PROMPT);
         note.textContent = typed.length === 0
-            ? `empty prompt — starting from ${FALLBACK_PROMPT}`
-            : `none of those characters are in the model's ${m.vocab}-character alphabet — starting from ${FALLBACK_PROMPT}`;
+            ? `The prompt is empty, so it starts from ${FALLBACK_PROMPT}`
+            : `The model knows none of those characters, so it starts from ${FALLBACK_PROMPT}`;
     } else if (tokens.length < typed.length) {
         const dropped = typed.length - tokens.length;
-        note.textContent = dropped === 1
-            ? `1 unknown character was dropped — the model only knows ${m.vocab} of them.`
-            : `${dropped} unknown characters were dropped — the model only knows ${m.vocab} of them.`;
+        note.textContent = `${dropped} ${dropped === 1 ? 'character was' : 'characters were'} left out. The model only knows ${m.vocab}.`;
     }
     state.tokens = tokens;
     state.promptLen = tokens.length;
-    state.playing = false;
-    $('autoplay').textContent = 'generate';
+    setPlaying(false);
     refresh(false);
 }
 
-// One real forward pass, shaped by the current controls. Greedy ignores
-// temperature/top-k/top-p — none of them can move which score is largest — so
-// the bars then show the model's own distribution.
+function setPlaying(on) {
+    state.playing = on;
+    $('autoplay').textContent = on ? 'Pause' : 'Generate';
+}
+
+// One forward pass, shaped by the current controls. Greedy ignores
+// temperature, top-k and top-p, since none of them can move which score is
+// largest, so the bars then show the model's own distribution.
 function distribution() {
     const m = state.model;
     const ctx = state.tokens.slice(-m.block);
@@ -123,8 +192,8 @@ function distribution() {
     return { probs: state.greedy ? probs : nucleus(probs, state.topP), logits, fwd };
 }
 
-function stepToken() {
-    if (!state.model || !state.tokens.length) return;
+// sample one token into the sequence without drawing anything
+function advance() {
     const { probs, logits, fwd } = distribution();
     const tok = state.greedy ? argmax(probs) : state.model.sample(probs, state.rand);
     state.tokens.push(tok);
@@ -132,6 +201,11 @@ function stepToken() {
     state.lastProbs = probs;
     state.lastLogits = logits;
     state.sampled = tok;
+}
+
+function stepToken() {
+    if (!state.model || !state.tokens.length) return;
+    advance();
     refresh(true);
 }
 
@@ -158,28 +232,29 @@ function refresh(fromStep) {
 // the selected position drives the arcs, the tiles, and the ring on the map
 function setSelected(i) {
     state.selected = i;
-    highlightEmb(state.fwd.tokens[i], i);
+    highlightEmb(state.fwd.tokens[i]);
 }
 
 function renderContextUse() {
     const m = state.model;
     const used = Math.min(state.tokens.length, m.block);
-    $('ctx-use').textContent = `${used}/${m.block} chars in context`;
+    $('ctx-use').textContent = `The model is looking at ${used} ${used === 1 ? 'character' : 'characters'}.`;
 }
 
 function renderText() {
     const box = $('gen-text');
     const full = state.model.decode(state.tokens);
-    box.textContent = '';
-    if (state.tokens.length > state.promptLen) {
-        // highlight only the freshly sampled character
-        box.append(document.createTextNode(full.slice(0, -1)));
+    const part = (text, name) => {
         const s = document.createElement('span');
-        s.className = 'fresh';
-        s.textContent = full.slice(-1);
-        box.append(s);
-    } else {
-        box.append(document.createTextNode(full));
+        s.className = name;
+        s.textContent = text;
+        return s;
+    };
+    box.replaceChildren(part(full.slice(0, state.promptLen), 'prompt'));
+    if (state.tokens.length > state.promptLen) {
+        // mark the character that was just sampled; a line break has no body to mark
+        const last = full.slice(-1);
+        box.append(full.slice(state.promptLen, -1), last === '\n' ? '\n' : part(last, 'fresh'));
     }
     box.scrollTop = box.scrollHeight;
 }
@@ -191,20 +266,28 @@ function renderChips() {
     win.forEach((t, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip-t'
-            + (i === state.selected ? ' is-sel' : '')
-            + (i === win.length - 1 && state.tokens.length > state.promptLen ? ' is-new' : '');
+        b.className = 'chip-t';
         b.textContent = show(state.model.chars[t]);
-        b.title = `position ${i} · token ${t}`;
+        b.title = `Position ${i + 1}, token ${t}`;
         b.addEventListener('click', () => {
             setSelected(i);
-            renderChips();
+            markChip();
             renderAttn();
             renderTiles();
         });
         box.append(b);
     });
-    requestAnimationFrame(drawArcs);
+    markChip();
+    // the newest character sits at the right end
+    const strip = $('strip');
+    strip.scrollLeft = strip.scrollWidth;
+}
+
+function markChip() {
+    [...$('chips').children].forEach((c, i) => {
+        c.classList.toggle('is-sel', i === state.selected);
+        c.setAttribute('aria-pressed', String(i === state.selected));
+    });
 }
 
 function renderNextBars() {
@@ -219,26 +302,18 @@ function renderNextBars() {
     const kept = keptCount(probs);
     if (state.sampled === null) {
         const top = order[0];
-        setLine(note, [
-            state.greedy ? 'greedy — the next character will be ' : 'most likely next: ',
-            bold(show(m.chars[top])),
-            ` (${(probs[top] * 100).toFixed(1)}%, ${kept} of ${m.vocab} characters still in play)`,
-        ]);
+        setLine(note, state.greedy
+            ? ['It will take ', bold(show(m.chars[top])), ', the likeliest.']
+            : [`One of these ${kept} will be drawn, most likely `, bold(show(m.chars[top])), '.']);
         return;
     }
     const tok = state.sampled;
-    const knobs = state.greedy
-        ? ' — the largest score, no dice roll'
-        : ` — temperature ${state.temperature.toFixed(1)}`
-            + (state.topK ? `, top-k ${state.topK}` : '')
-            + (state.topP ? `, top-p ${state.topP}` : '');
     setLine(note, [
-        state.greedy ? 'took ' : 'sampled ',
+        state.greedy ? 'It took ' : 'It drew ',
         bold(show(m.chars[tok])),
-        `: rank ${rankOf(probs, tok)} of the ${kept} kept, `,
-        bold(`${(probs[tok] * 100).toFixed(1)}%`),
-        ` of the final distribution, raw logit ${state.lastLogits[tok].toFixed(2)}`,
-        knobs,
+        state.greedy ? ', the likeliest, at ' : `, number ${rankOf(probs, tok)} of the ${kept} left, at `,
+        bold(percent(probs[tok])),
+        `. Its raw score was ${number(state.lastLogits[tok], 2)}.`,
     ]);
 }
 
@@ -246,17 +321,27 @@ function renderNextBars() {
 function buildHeadPicker() {
     const box = $('head-pick');
     box.textContent = '';
-    const add = (label, layer, head) => {
-        segButton(box, label, layer === state.layer && head === state.head, () => {
-            state.layer = layer;
-            state.head = head;
-            renderAttn();
-            renderPair();
-        });
-    };
     for (let l = 0; l < state.model.nLayer; l++) {
-        for (let h = 0; h < state.model.nHead; h++) add(`L${l + 1}·H${h + 1}`, l, h);
-        add(`L${l + 1}·mean`, l, MEAN);
+        const row = document.createElement('div');
+        row.className = 'seg';
+        const name = document.createElement('span');
+        name.textContent = `Layer ${l + 1}`;
+        row.append(name);
+        const add = (text, title, head) => {
+            const b = segButton(box, text, l === state.layer && head === state.head, () => {
+                state.layer = l;
+                state.head = head;
+                renderAttn();
+                renderPair();
+                renderTiles();
+            });
+            b.title = title;
+            b.setAttribute('aria-label', title);
+            row.append(b);
+        };
+        for (let h = 0; h < state.model.nHead; h++) add(`Head ${h + 1}`, `Layer ${l + 1}, head ${h + 1}`, h);
+        add('Mean', `Layer ${l + 1}, average of its heads`, MEAN);
+        box.append(row);
     }
 }
 
@@ -288,55 +373,68 @@ function renderAttn() {
     if (!state.fwd) return;
     const T = state.fwd.T;
     const probs = attnProbs();
-    const canvas = $('attn-matrix');
+    const c = fit($('attn-matrix'));
+    drawArcs();
+    if (!c) return;
+    const { ctx, w } = c;
     const off = document.createElement('canvas');
     off.width = T;
     off.height = T;
     const octx = off.getContext('2d');
     const img = octx.createImageData(T, T);
+    const t = tokens();
+    const bg = hexToRgb(t.bg);
+    const ink = hexToRgb(t.ink);
     let k = 0;
     for (let i = 0; i < T; i++) {
         for (let j = 0; j < T; j++) {
             const v = Math.min(1, probs[i * T + j] * 2.2);
-            img.data[k++] = 14 + (238 - 14) * v;
-            img.data[k++] = 16 + (235 - 16) * v;
-            img.data[k++] = 17 + (227 - 17) * v;
+            img.data[k++] = bg[0] + (ink[0] - bg[0]) * v;
+            img.data[k++] = bg[1] + (ink[1] - bg[1]) * v;
+            img.data[k++] = bg[2] + (ink[2] - bg[2]) * v;
             img.data[k++] = 255;
         }
     }
     octx.putImageData(img, 0, 0);
-    const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(off, 0, 0, w, w);
 
-    // selected row guide
-    const cell = canvas.width / T;
-    ctx.strokeStyle = 'rgba(134,195,214,0.65)';
+    // the edge of the masked half, and the selected row up to it
+    const cell = w / T;
+    ctx.strokeStyle = t.border;
     ctx.lineWidth = 1;
-    ctx.strokeRect(0, state.selected * cell, canvas.width, cell);
+    ctx.beginPath();
+    ctx.moveTo(cell, 0);
+    for (let i = 1; i < T; i++) {
+        ctx.lineTo(i * cell, i * cell);
+        ctx.lineTo((i + 1) * cell, i * cell);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = withAlpha(t.linkBlue, 0.8);
+    ctx.strokeRect(0.5, state.selected * cell, (state.selected + 1) * cell, cell);
     if (state.pair) {
-        ctx.strokeStyle = '#86c3d6';
+        ctx.strokeStyle = t.linkBlue;
         ctx.lineWidth = 2;
         ctx.strokeRect(state.pair[1] * cell, state.pair[0] * cell, cell, cell);
     }
-    drawArcs();
 }
 
 function drawArcs() {
     const canvas = $('arcs');
     const chips = [...$('chips').children];
     if (!state.fwd || !chips.length) return;
-    const wrap = $('chips').getBoundingClientRect();
-    canvas.width = Math.max(200, Math.round(wrap.width));
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.style.width = `${$('chips').offsetWidth}px`;
+    const c = fit(canvas);
+    if (!c) return;
+    const { ctx, h } = c;
 
     const T = state.fwd.T;
     const probs = attnProbs();
     const src = state.selected;
-    const centers = chips.map((c) => c.offsetLeft + c.offsetWidth / 2);
-    const y = canvas.height - 2;
+    const left = $('chips').offsetLeft;
+    const centers = chips.map((el) => el.offsetLeft - left + el.offsetWidth / 2);
+    const y = h - 3;
+    const blue = tokens().linkBlue;
 
     const entries = [];
     for (let j = 0; j <= src; j++) entries.push([j, probs[src * T + j]]);
@@ -345,18 +443,17 @@ function drawArcs() {
         if (p < 0.01 || j === src) continue;
         const x0 = centers[src];
         const x1 = centers[j];
-        const lift = Math.min(56, 12 + Math.abs(x0 - x1) * 0.14);
-        ctx.strokeStyle = '#86c3d6';
+        const lift = Math.min(h - 8, 14 + Math.abs(x0 - x1) * 0.18);
+        ctx.strokeStyle = blue;
         ctx.globalAlpha = 0.25 + 0.7 * Math.min(1, p * 1.6);
         ctx.lineWidth = 0.8 + 5 * p;
         ctx.beginPath();
-        ctx.moveTo(x0, y);
-        ctx.quadraticCurveTo((x0 + x1) / 2, y - lift, x1, y);
+        ctx.ellipse((x0 + x1) / 2, y, Math.abs(x0 - x1) / 2, lift, 0, Math.PI, Math.PI * 2);
         ctx.stroke();
     }
     ctx.globalAlpha = 1;
     // self-attention dot
-    ctx.fillStyle = '#86c3d6';
+    ctx.fillStyle = blue;
     ctx.globalAlpha = 0.3 + 0.7 * Math.min(1, probs[src * T + src] * 1.6);
     ctx.beginPath();
     ctx.arc(centers[src], y - 4, 3.4, 0, Math.PI * 2);
@@ -370,7 +467,7 @@ $('attn-matrix').addEventListener('pointerdown', (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const col = Math.floor(((e.clientX - r.left) / r.width) * T);
     const row = Math.floor(((e.clientY - r.top) / r.height) * T);
-    if (col > row) return; // causal mask — the future is not an option
+    if (col > row) return; // causal mask: the future is not an option
     pickPair(row, col);
 });
 
@@ -391,7 +488,7 @@ $('attn-matrix').addEventListener('keydown', (e) => {
 function pickPair(row, col) {
     state.pair = [row, col];
     setSelected(row);
-    renderChips();
+    markChip();
     renderAttn();
     renderTiles();
     renderPair();
@@ -400,7 +497,7 @@ function pickPair(row, col) {
 function renderPair() {
     const box = $('pair-arith');
     if (!state.pair || !state.fwd) {
-        box.textContent = 'click the matrix…';
+        box.textContent = 'Click a cell of the matrix to see how its share comes about.';
         return;
     }
     const [row, col] = state.pair;
@@ -410,28 +507,30 @@ function renderPair() {
     const chars = state.model.chars;
     const rowCh = show(chars[state.fwd.tokens[row]]);
     const colCh = show(chars[state.fwd.tokens[col]]);
-    const asks = `“${rowCh}” (pos ${row}) asks “${colCh}” (pos ${col})\n`;
+    const who = [`Character ${row + 1}, “`, bold(rowCh), `”, looks at character ${col + 1}, “`, bold(colCh), '”. '];
 
     if (state.head === MEAN) {
         // averaged softmaxes have no single q·k, so show the heads instead
         setLine(box, [
-            asks,
-            `mean of ${heads.length} heads = `,
-            bold(`${(attnProbs()[cell] * 100).toFixed(1)}%`),
-            ` of pos ${row}'s attention\n`,
-            heads.map((h, i) => `H${i + 1} ${(h.probs[cell] * 100).toFixed(1)}%`).join('   '),
-            '\npick a single head for its q·k arithmetic',
+            ...who,
+            'It gives it ', bold(percent(attnProbs()[cell])), ` of its attention on average: ${
+                heads.map((h) => percent(h.probs[cell])).join(', ')} in the four heads. Pick a single head for the score behind it.`,
         ]);
         return;
     }
     const head = heads[state.head];
+    const variable = (text) => {
+        const i = document.createElement('i');
+        i.textContent = text;
+        return i;
+    };
     setLine(box, [
-        asks,
-        `q·k / √${state.model.d / state.model.nHead}      = `,
-        bold(head.scores[cell].toFixed(3)),
-        '\nsoftmax share  = ',
-        bold(`${(head.probs[cell] * 100).toFixed(1)}%`),
-        ` of pos ${row}'s attention`,
+        ...who,
+        'The score is ', variable('q'), ' · ', variable('k'), ` / √${state.model.d / state.model.nHead} = `,
+        bold(number(head.scores[cell])),
+        '. After softmax over the row that is ',
+        bold(percent(head.probs[cell])),
+        ' of its attention.',
     ]);
 }
 
@@ -506,54 +605,50 @@ function buildEmbMap() {
     const m = state.model;
     let hover = -1;
     let marked = -1;      // token ringed by the chip / matrix selection
-    let markedPos = -1;
 
     const project = () => {
-        const w = canvas.width;
-        const h = canvas.height;
-        let maxAbs = 1e-9;
-        for (const [x, y] of state.pca) maxAbs = Math.max(maxAbs, Math.abs(x), Math.abs(y));
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        const xs = state.pca.map((p) => p[0]);
+        const ys = state.pca.map((p) => p[1]);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        // one scale for both directions, or the distances would lie; the
+        // bottom strip is for the list of neighbors
+        const scale = Math.min((w - 48) / (x1 - x0), (h - 84) / (y1 - y0));
         return {
-            sx: (x) => w / 2 + (x / maxAbs) * (w / 2 - 34),
-            sy: (y) => h / 2 - (y / maxAbs) * (h / 2 - 30),
+            sx: (x) => w / 2 + (x - (x0 + x1) / 2) * scale,
+            sy: (y) => (h - 36) / 2 - (y - (y0 + y1) / 2) * scale,
         };
     };
 
     const draw = () => {
-        const ctx = canvas.getContext('2d');
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
+        const c = fit(canvas);
+        if (!c) return;
+        const { ctx, h } = c;
         const { sx, sy } = project();
+        const t = tokens();
 
         if (marked >= 0) {
-            ctx.strokeStyle = '#86c3d6';
+            ctx.strokeStyle = t.linkBlue;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.arc(sx(state.pca[marked][0]), sy(state.pca[marked][1]), 13, 0, Math.PI * 2);
             ctx.stroke();
         }
 
-        ctx.font = '17px "Plex Mono", ui-monospace, monospace';
+        ctx.font = serif(20);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         state.pca.forEach(([x, y], v) => {
             const ch = m.chars[v];
-            ctx.fillStyle = v === hover || v === marked ? '#eeebe3'
-                : /[a-z]/.test(ch) ? '#86c3d6'
-                : /[A-Z]/.test(ch) ? '#6a9955'
-                : /[0-9]/.test(ch) ? '#c2a24e'
-                : '#8f8b83';
+            ctx.fillStyle = v === hover || v === marked ? t.ink
+                : /[a-z]/.test(ch) ? t.linkBlue
+                : /[A-Z]/.test(ch) ? t.ok
+                : /[0-9]/.test(ch) ? t.gold
+                : t.muted;
             ctx.fillText(show(ch), sx(x), sy(y));
         });
 
-        if (marked >= 0) {
-            ctx.fillStyle = '#86c3d6';
-            ctx.textAlign = 'left';
-            ctx.font = '13px "Plex Mono", ui-monospace, monospace';
-            ctx.fillText(`ringed: “${show(m.chars[marked])}”, the token selected at position ${markedPos}`, 12, 16);
-            ctx.font = '17px "Plex Mono", ui-monospace, monospace';
-        }
         if (hover >= 0) {
             // nearest neighbors by true 64-d cosine
             const sims = [];
@@ -561,24 +656,36 @@ function buildEmbMap() {
                 if (v !== hover) sims.push([v, cosine(m, hover, v)]);
             }
             sims.sort((a, b) => b[1] - a[1]);
-            const list = sims.slice(0, 5).map(([v, c]) => `${show(m.chars[v])} ${c.toFixed(2)}`).join('  ');
-            ctx.fillStyle = '#8f8b83';
             ctx.textAlign = 'left';
-            ctx.fillText(`“${show(m.chars[hover])}” neighbors: ${list}`, 12, h - 14);
+            ctx.textBaseline = 'alphabetic';
+            let x = 12;
+            const write = (text, font, color) => {
+                ctx.font = font;
+                ctx.fillStyle = color;
+                ctx.fillText(text, x, h - 12);
+                x += ctx.measureText(text).width;
+            };
+            write('Nearest to ', sans(14), t.muted);
+            write(show(m.chars[hover]), serif(19), t.textBright);
+            write(':', sans(14), t.muted);
+            for (const [v, sim] of sims.slice(0, 5)) {
+                x += 9;
+                write(`${show(m.chars[v])} `, serif(19), t.textBright);
+                write(number(sim, 2), sans(14), t.muted);
+            }
         }
     };
 
-    highlightEmb = (token, pos) => {
-        if (token === marked && pos === markedPos) return;
+    highlightEmb = (token) => {
+        if (token === marked) return;
         marked = token;
-        markedPos = pos;
         draw();
     };
 
-    canvas.addEventListener('pointermove', (e) => {
+    const onPoint = (e) => {
         const r = canvas.getBoundingClientRect();
-        const px = ((e.clientX - r.left) / r.width) * canvas.width;
-        const py = ((e.clientY - r.top) / r.height) * canvas.height;
+        const px = e.clientX - r.left;
+        const py = e.clientY - r.top;
         const { sx, sy } = project();
         let best = -1;
         let bestD = 400;
@@ -589,9 +696,12 @@ function buildEmbMap() {
             if (dd < bestD) { bestD = dd; best = v; }
         });
         if (best !== hover) { hover = best; draw(); }
-    });
+    };
+    canvas.addEventListener('pointermove', onPoint);
+    canvas.addEventListener('pointerdown', onPoint);
     canvas.addEventListener('pointerleave', () => { hover = -1; draw(); });
-    draw();
+    keepDrawn(canvas, draw);
+    redrawEmb = draw;
 }
 
 function cosine(m, a, b) {
@@ -619,7 +729,8 @@ function buildCosExplorer() {
         for (let v = 0; v < m.vocab; v++) {
             const o = document.createElement('option');
             o.value = String(v);
-            o.textContent = `${show(m.chars[v])}  (id ${v})`;
+            const ch = m.chars[v];
+            o.textContent = ch === ' ' ? 'space' : ch === '\n' ? 'new line' : ch;
             sel.append(o);
         }
     }
@@ -628,30 +739,30 @@ function buildCosExplorer() {
     const draw = () => drawCos(parseInt(selA.value, 10), parseInt(selB.value, 10));
     selA.addEventListener('change', draw);
     selB.addEventListener('change', draw);
-    draw();
+    keepDrawn($('cos-view'), draw);
+    redrawCos = draw;
 }
 
 function drawCos(a, b) {
     const m = state.model;
-    const canvas = $('cos-view');
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+    const c = fit($('cos-view'));
+    if (!c) return;
+    const { ctx, w, h } = c;
 
     const cos = cosine(m, a, b);
     const theta = Math.acos(Math.min(1, Math.max(-1, cos)));
     const e = m.t.tok_emb.data;
     const norm = (v) => {
         let s = 0;
-        for (let c = 0; c < m.d; c++) s += e[v * m.d + c] ** 2;
+        for (let i = 0; i < m.d; i++) s += e[v * m.d + i] ** 2;
         return Math.sqrt(s);
     };
     const na = norm(a);
     const nb = norm(b);
-    const scale = (Math.min(w, h) * 0.42) / Math.max(na, nb);
+    // wide angles spread sideways, narrow ones reach up
+    const scale = Math.min(h * 0.62, w * 0.4) / Math.max(na, nb);
     const cx = w * 0.5;
-    const cy = h * 0.78;
+    const cy = h * (0.72 + 0.14 * Math.cos(theta / 2));
 
     const arrow = (angle, len, color, label) => {
         const x = cx + Math.cos(angle) * len * scale;
@@ -666,31 +777,30 @@ function drawCos(a, b) {
         ctx.beginPath();
         ctx.arc(x, y, 4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = '18px "Plex Mono", ui-monospace, monospace';
+        ctx.font = serif(24);
         ctx.textAlign = 'center';
-        ctx.fillText(label, x, y - 14);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + Math.cos(angle) * 18, y - Math.sin(angle) * 18);
     };
+    const t = tokens();
     const base = (Math.PI - theta) / 2;
-    arrow(base + theta, na, '#6a9955', show(m.chars[a]));
-    arrow(base, nb, '#c25b4e', show(m.chars[b]));
+    arrow(base + theta, na, t.textBright, show(m.chars[a]));
+    arrow(base, nb, t.linkBlue, show(m.chars[b]));
 
     // the true angle between them
-    ctx.strokeStyle = '#5f5c55';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = t.faint;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, 44, -(base + theta), -base);
     ctx.stroke();
-    ctx.fillStyle = '#8f8b83';
-    ctx.font = '17px "Plex Mono", ui-monospace, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${(theta * 180 / Math.PI).toFixed(0)}°`, cx, cy - 56);
+    ctx.fillStyle = t.text;
+    ctx.font = serif(18);
+    ctx.fillText(`${(theta * 180 / Math.PI).toFixed(0)}°`, cx, cy - 60);
 
     let dot = 0;
-    for (let c = 0; c < m.d; c++) dot += e[a * m.d + c] * e[b * m.d + c];
-    $('cos-read').innerHTML = [
-        `cos θ = <b>${cos.toFixed(3)}</b>   (θ = ${(theta * 180 / Math.PI).toFixed(1)}°)`,
-        `a·b = |a||b|cos θ = ${na.toFixed(2)} × ${nb.toFixed(2)} × ${cos.toFixed(3)} = <b>${dot.toFixed(3)}</b>`,
-    ].join('\n');
+    for (let i = 0; i < m.d; i++) dot += e[a * m.d + i] * e[b * m.d + i];
+    $('cos-read').innerHTML = `cos <i>θ</i> = <b>${number(cos)}</b>, so <i>θ</i> = ${(theta * 180 / Math.PI).toFixed(1)}°<br>`
+        + `<i>a</i> · <i>b</i> = ${na.toFixed(2)} × ${nb.toFixed(2)} × ${number(cos)} = <b>${number(dot)}</b>`;
 }
 
 // ---------- loop + wiring ----------
@@ -703,16 +813,14 @@ function loop(now) {
 }
 
 $('step').addEventListener('click', () => {
-    state.playing = false;
-    $('autoplay').textContent = 'generate';
+    setPlaying(false);
     stepToken();
 });
 $('autoplay').addEventListener('click', () => {
-    if (!state.model) return;
-    state.playing = !state.playing;
-    $('autoplay').textContent = state.playing ? 'pause' : 'generate';
+    if (state.model) setPlaying(!state.playing);
 });
-$('reset').addEventListener('click', resetText);
+$('reset').addEventListener('click', () => resetText());
+$('copy-link').addEventListener('click', () => copyLink($('copy-link'), linkHash()));
 $('preset').addEventListener('change', (e) => {
     if (e.target.value) $('prompt').value = e.target.value;
     resetText();
@@ -734,9 +842,9 @@ $('topp').addEventListener('change', (e) => {
     state.topP = parseFloat(e.target.value);
     if (!state.playing) refresh(false);
 });
-$('greedy').addEventListener('click', () => setGreedy(!state.greedy));
+$('greedy').addEventListener('change', (e) => setGreedy(e.target.checked));
 
-// a typed prompt that matches no preset drops the picker back to "custom…"
+// a typed prompt that matches no preset sets the picker to "Your own text"
 function syncPreset() {
     const sel = $('preset');
     const typed = $('prompt').value;
@@ -745,13 +853,10 @@ function syncPreset() {
 }
 
 // Greedy always takes the largest score, which temperature, top-k and top-p
-// cannot change — so they switch off while it is on.
+// cannot change, so they switch off while it is on.
 function setGreedy(on) {
     state.greedy = on;
-    const btn = $('greedy');
-    btn.textContent = `greedy: ${on ? 'on' : 'off'}`;
-    btn.classList.toggle('is-active', on);
-    btn.setAttribute('aria-pressed', String(on));
+    $('greedy').checked = on;
     for (const name of ['temp', 'topk', 'topp']) {
         $(name).disabled = on;
         $(`${name}-field`).classList.toggle('is-off', on);
@@ -760,6 +865,20 @@ function setGreedy(on) {
 }
 $('speed').addEventListener('input', (e) => {
     state.speed = parseInt(e.target.value, 10);
-    $('speed-out').textContent = `${state.speed}/s`;
+    $('speed-out').textContent = `${state.speed} per second`;
 });
-window.addEventListener('resize', drawArcs);
+
+bindKeys({
+    g: () => $('autoplay').click(),
+    s: () => $('step').click(),
+    r: () => resetText(),
+});
+
+// a theme switch repaints every canvas in the new palette
+onThemeChange(() => {
+    if (!state.model) return;
+    repaintHeatmaps();
+    renderAttn();
+    redrawEmb();
+    redrawCos();
+});

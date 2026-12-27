@@ -3,186 +3,226 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Simple classification — NNvisual</title>
-<meta name="description" content="Draw a digit and watch a real multilayer perceptron classify it live — every activation, every weight, then train it yourself on MNIST or your own handwriting.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230e1011'/><circle cx='4' cy='8' r='1.6' fill='%23eeebe3'/><circle cx='12' cy='4.5' r='1.6' fill='%236a9955'/><circle cx='12' cy='11.5' r='1.6' fill='%23c25b4e'/><path d='M5.5 8 10.5 5M5.5 8 10.5 11' stroke='%235f5c55' stroke-width='1'/></svg>">
-<link rel="stylesheet" href="./css/base.css">
-<link rel="stylesheet" href="./css/demo.css">
-<link rel="stylesheet" href="./css/mlp.css">
+<meta name="theme-color" content="#24282b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<title>NNvisual: simple classification</title>
+<meta name="description" content="Draw a digit and watch a multilayer perceptron classify it, with every activation and weight on screen. Then train one yourself on MNIST or your own handwriting.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2324282b'/><path d='M4 8 12 4' stroke='%237bbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23e07f61' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f1efe8'/><circle cx='12' cy='4' r='2' fill='%23f1efe8'/><circle cx='12' cy='12' r='2' fill='%23f1efe8'/></svg>">
+<script src="./js/theme-boot.js?v=3"></script>
+<link rel="stylesheet" href="./css/base.css?v=3">
+<link rel="stylesheet" href="./css/demo.css?v=3">
+<link rel="stylesheet" href="./css/mlp.css?v=3">
+<!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
+<link rel="preload" href="./data/mnist-train.bin.gz" as="fetch" crossorigin>
+<link rel="preload" href="./data/mnist-test.bin.gz" as="fetch" crossorigin>
+<link rel="preload" href="./data/weights/mlp-ref.bin" as="fetch" crossorigin>
+<link rel="modulepreload" href="./js/engine/f16.js">
+<link rel="modulepreload" href="./js/engine/mlp.js">
+<link rel="modulepreload" href="./js/engine/mnist.js">
+<link rel="modulepreload" href="./js/engine/rng.js">
+<link rel="modulepreload" href="./js/engine/tensor.js">
+<link rel="modulepreload" href="./js/engine/weights.js">
+<link rel="modulepreload" href="./js/pages/mlp-pipeline.js?v=3">
+<link rel="modulepreload" href="./js/ui/bars.js?v=3">
+<link rel="modulepreload" href="./js/ui/charts.js?v=3">
+<link rel="modulepreload" href="./js/ui/controls.js?v=3">
+<link rel="modulepreload" href="./js/ui/drawbox.js?v=3">
+<link rel="modulepreload" href="./js/ui/heat.js?v=3">
+<link rel="modulepreload" href="./js/ui/inputpanel.js?v=3">
+<link rel="modulepreload" href="./js/ui/keys.js?v=3">
+<link rel="modulepreload" href="./js/ui/link.js?v=3">
+<link rel="modulepreload" href="./js/ui/theme.js?v=3">
+<link rel="modulepreload" href="./js/ui/plot.js?v=3">
 </head>
 <body>
 
-<header class="topbar">
-    <a class="brand" href="./index.html">
-        <span class="logo" aria-hidden="true"></span>
-        <span class="brand-name">NNvisual</span>
-    </a>
-    <span class="page-chip">simple classification &middot; perceptron / mlp</span>
-    <div id="net-status">loading&hellip;</div>
+<header class="site">
+    <a class="name" href="./index.html">NNvisual</a>
+    <nav aria-label="Networks">
+        <a href="./mlp.html" aria-current="page">MLP</a>
+        <a href="./cnn.html">CNN</a>
+        <a href="./transformer.html">Transformer</a>
+        <a href="./diffusion.html">Diffusion</a>
+    </nav>
+    <a class="out" href="https://j4den.com/">j4den.com</a>
+    <button class="theme-btn" id="theme-toggle" type="button">Light theme</button>
 </header>
 
 <div class="load-overlay" id="loader">
-    <span id="load-text">fetching mnist subset&hellip;</span>
+    <span id="load-text">Loading digits and weights</span>
     <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
 </div>
 
-<main class="demo">
-    <div class="row">
-        <section class="panel guide" aria-label="how this demo flows">
-            <ol class="flow">
-                <li><b>1 · draw</b> sketch a digit below, or load a real MNIST test digit — it gets centered and scaled exactly the way MNIST digits are.</li>
-                <li><b>2 · forward pass</b> the 28&times;28 unrolls into 784 numbers that flow left&rarr;right; node brightness is the live activation, edge color the weight's sign.</li>
-                <li><b>3 · the vote</b> ten output scores pass through softmax to become the probabilities on the right — the biggest bar is the prediction.</li>
-                <li><b>4 · make it yours</b> train the net in this tab (watch loss fall and features form), reshape its layers, or teach it <em>your</em> handwriting at the bottom.</li>
-            </ol>
-        </section>
+<main class="page">
+    <div class="title">
+        <div>
+            <h1>Simple classification</h1>
+            <p class="model">Multilayer perceptron (MLP)</p>
+            <p id="net-status"></p>
+        </div>
+        <p class="abstract">Draw a digit, or load a test digit. Your drawing is centered and scaled the way MNIST digits are, and its 28&nbsp;×&nbsp;28 pixels become 784 numbers that pass through the hidden layers to ten outputs. Softmax turns those ten scores into probabilities, and the largest one is the network’s answer. Further down you can train a network yourself, change its layers, or teach it your own handwriting.</p>
     </div>
 
-    <div class="row">
-        <section class="panel input-panel">
-            <h2>input — draw a digit</h2>
-            <canvas id="draw" class="pix" width="224" height="224" role="img" aria-label="drawing pad — draw a digit with a mouse, finger or pen"></canvas>
+    <section class="run" aria-label="The network on your drawing">
+        <div class="panel input-panel">
+            <h2>Your digit</h2>
+            <canvas id="draw" class="pix plot draw-pad" width="224" height="224" role="img" aria-label="Drawing pad. Draw a digit with a mouse, finger or pen."></canvas>
             <div class="btn-row">
-                <button class="mini-btn" id="clear">clear</button>
-                <button class="mini-btn" id="undo">undo</button>
+                <button class="mini-btn" id="clear" type="button">Clear</button>
+                <button class="mini-btn" id="undo" type="button">Undo</button>
+                <button class="mini-btn" id="export-png" type="button" disabled title="Download the 28 × 28 image the network sees, white on black like MNIST">Save PNG</button>
             </div>
-            <div class="btn-row" id="brush-pick" aria-label="brush thickness"></div>
-            <h3>or load a real test digit</h3>
-            <div class="thumb-strip" id="samples"></div>
-            <button class="mini-btn" id="shuffle-samples">shuffle</button>
-            <h3>what the network sees</h3>
+            <div class="btn-row seg" id="brush-pick" aria-label="Brush thickness"></div>
+            <h3>Or load a test digit</h3>
+            <div class="digits" id="samples"></div>
+            <div class="btn-row"><button class="mini-btn" id="shuffle-samples" type="button">Other digits</button></div>
+            <h3>What the network sees</h3>
             <div class="preview-row">
-                <canvas id="preview" class="pix" width="84" height="84"></canvas>
-                <p class="note">cropped, scaled to 20px, centered by mass &mdash; the same normalization MNIST uses. This 28&times;28 becomes the 784 input values.</p>
+                <canvas id="preview" class="pix plot" width="84" height="84" role="img" aria-label="The drawing after centering and scaling"></canvas>
+                <p class="note">Cropped, scaled to 20 pixels and centered by mass, like every MNIST digit.</p>
             </div>
-        </section>
+        </div>
 
-        <section class="panel pipeline-panel">
-            <h2>the network, live <span id="shape-note" class="shape-note"></span></h2>
+        <div class="panel pipeline-panel">
+            <h2>The network <span id="shape-note" class="shape-note"></span></h2>
             <div class="pipeline-wrap">
-                <canvas id="pipeline" role="img" aria-label="the network diagram: input pixels flow through the hidden layers to ten output neurons"></canvas>
+                <canvas id="pipeline" role="img" aria-label="Diagram of the network: pixels flow through the hidden layers to ten output neurons"></canvas>
                 <div class="inspector" id="inspector">
-                    <canvas id="insp-heat" class="pix" width="112" height="112"></canvas>
+                    <canvas id="insp-heat" class="pix plot" width="112" height="112"></canvas>
                     <div class="insp-text" id="insp-text"></div>
                 </div>
             </div>
-            <p class="note">hover (or tap) any neuron &mdash; first-layer neurons show their 784 incoming weights as an image: <em>what that neuron looks for</em>. Edge color is weight sign, brightness is |weight &times; activation| &mdash; the signal actually flowing right now.</p>
-        </section>
+            <p class="note">A line is green where the weight is positive and red where it is negative, and stronger the more signal it carries right now. A neuron fills in as it activates. Point at one, or tap it, to see its numbers. For the first layer you also get its 784 weights as an image, which is the pattern that neuron looks for.</p>
+        </div>
 
-        <section class="panel output-panel">
-            <h2>output</h2>
+        <div class="panel output-panel">
+            <h2>Its answer</h2>
             <div class="pred" id="pred">&ndash;</div>
             <div id="bars"></div>
-            <label class="toggle-row"><input type="checkbox" id="show-logits"> show raw logits (pre-softmax)</label>
-        </section>
-    </div>
+            <label class="check"><input type="checkbox" id="show-logits"> Show the scores before softmax</label>
+        </div>
+    </section>
 
-    <div class="row">
-        <section class="panel train-panel">
-            <h2>train it yourself &mdash; real gradient descent, in this tab</h2>
-            <div class="train-grid">
-                <div>
-                    <h3>architecture</h3>
-                    <div class="layers" id="layers"></div>
-                    <div class="btn-row">
-                        <button class="mini-btn" id="add-layer">+ layer</button>
-                        <button class="mini-btn" id="remove-layer">&minus; layer</button>
-                    </div>
-                    <p class="note" id="arch-note">editing the architecture resets to fresh random weights.</p>
-                    <button class="mini-btn" id="load-ref">restore pretrained net</button>
+    <section class="section train-panel">
+        <h2>Train it yourself</h2>
+        <p class="lead">This is ordinary gradient descent on 6,000 MNIST digits, running in this tab. Every curve below is measured while it runs.</p>
+        <div class="train-grid">
+            <div class="settings">
+                <h3>Layers</h3>
+                <div class="layers" id="layers"></div>
+                <div class="btn-row">
+                    <button class="mini-btn" id="add-layer" type="button">Add layer</button>
+                    <button class="mini-btn" id="remove-layer" type="button">Remove layer</button>
                 </div>
-                <div>
-                    <h3>training</h3>
-                    <label class="field"><span class="field-k">learning rate</span>
+                <p class="note" id="arch-note">Changing the layers starts over with random weights.</p>
+                <div class="btn-row"><button class="mini-btn" id="load-ref" type="button">Restore the trained network</button></div>
+
+                <h3>Training</h3>
+                <div class="field-pair">
+                    <label class="field"><span class="field-k">Learning rate</span>
                         <select id="lr">
                             <option value="0.01">0.01</option>
                             <option value="0.05">0.05</option>
                             <option value="0.1" selected>0.1</option>
                             <option value="0.3">0.3</option>
-                            <option value="1">1 (too hot)</option>
+                            <option value="1">1 (too high)</option>
                         </select>
                     </label>
-                    <label class="field"><span class="field-k">batch size</span>
+                    <label class="field"><span class="field-k">Batch size</span>
                         <select id="batch">
                             <option>16</option>
                             <option selected>32</option>
                             <option>64</option>
                         </select>
                     </label>
-                    <h3>training data</h3>
-                    <div class="radio-row" id="source">
-                        <label><input type="radio" name="src" value="mnist" checked> mnist (6,000)</label>
-                        <label><input type="radio" name="src" value="both"> mnist + your digits</label>
-                        <label><input type="radio" name="src" value="user"> your digits only</label>
-                    </div>
-                    <div class="btn-row">
-                        <button class="run-btn" id="train">train</button>
-                        <button class="mini-btn" id="step-epoch">1 epoch</button>
-                        <button class="mini-btn" id="reset-net">reset</button>
-                    </div>
-                    <p class="note" id="train-note" aria-live="polite"></p>
                 </div>
-                <div class="chart-col">
-                    <h3>loss</h3>
-                    <canvas id="chart-loss" width="360" height="150"></canvas>
-                    <h3>accuracy on held-out test digits</h3>
-                    <canvas id="chart-acc" width="360" height="150"></canvas>
-                    <div class="stat-lines" id="train-stats"></div>
+                <div class="source" id="source" role="radiogroup" aria-label="Training data">
+                    <label class="check"><input type="radio" name="src" value="mnist" checked> 6,000 MNIST digits</label>
+                    <label class="check"><input type="radio" name="src" value="both"> MNIST and your digits</label>
+                    <label class="check"><input type="radio" name="src" value="user"> Your digits only</label>
                 </div>
-                <div class="concept-col">
-                    <h3>gradient descent &mdash; the real loss curve under this step</h3>
-                    <canvas id="bowl" width="360" height="170"></canvas>
-                    <label class="field"><span class="field-k">what if the step size were&hellip; <span class="field-v" id="bowl-lr-out"></span></span>
-                        <input type="range" id="bowl-lr" min="0" max="100" value="50">
-                    </label>
-                    <p class="note">measured by evaluating the network's actual loss at points along the gradient direction &mdash; not a cartoon. Big steps overshoot the valley.</p>
-                    <h3>backpropagation</h3>
-                    <button class="mini-btn" id="replay-bp">replay last backward pass</button>
-                    <p class="note">sweeps the real gradients from the last batch backwards through the diagram: green edges are being pushed up, red pushed down.</p>
+                <div class="btn-row">
+                    <button class="run-btn" id="train" type="button">Train</button>
+                    <button class="mini-btn" id="step-epoch" type="button">1 epoch</button>
+                    <button class="mini-btn" id="step-batch" type="button" title="One minibatch of gradient descent, then a replay of its backward pass">1 batch</button>
+                    <button class="mini-btn" id="reset-net" type="button">Reset</button>
                 </div>
+                <p class="note" id="train-note" aria-live="polite"></p>
+                <dl class="stats" id="train-stats"></dl>
+                <div class="btn-row">
+                    <button class="mini-btn" id="copy-link" type="button" title="Copy a link that opens this page with the same layers, learning rate and batch size">Copy link to these settings</button>
+                </div>
+                <p class="note keys"><kbd>T</kbd> train or pause, <kbd>E</kbd> one epoch, <kbd>B</kbd> one batch, <kbd>P</kbd> replay backpropagation, <kbd>C</kbd> clear the drawing</p>
             </div>
-            <h3>what layer 1 learns to look for (updates live while training)</h3>
-            <div class="weight-gallery" id="weight-gallery"></div>
-        </section>
-    </div>
 
-    <div class="row">
-        <section class="panel data-panel">
-            <h2>your own dataset &mdash; teach it your handwriting</h2>
-            <div class="data-grid">
-                <div class="data-draw-col">
-                    <canvas id="data-draw" class="pix" width="168" height="168" role="img" aria-label="drawing pad — draw a digit with a mouse, finger or pen"></canvas>
-                    <div class="btn-row">
-                        <button class="mini-btn" id="data-clear">clear</button>
-                        <button class="mini-btn" id="data-undo">undo</button>
-                    </div>
-                    <p class="note">draw here, pick the label, press add &mdash; the box clears itself so you can chain digit after digit.</p>
+            <div class="charts">
+                <figure>
+                    <h3>Loss</h3>
+                    <canvas id="chart-loss" class="chart" role="img" aria-label="Training loss after each epoch"></canvas>
+                </figure>
+                <figure>
+                    <h3>Accuracy on 500 test digits</h3>
+                    <canvas id="chart-acc" class="chart" role="img" aria-label="Test accuracy after each epoch"></canvas>
+                </figure>
+                <div class="pin-row">
+                    <button class="mini-btn" id="pin-run" type="button" disabled title="Keep this run’s curves on the charts, then change something and train again">Pin this run</button>
+                    <p class="note" id="pin-note"></p>
                 </div>
-                <div>
-                    <p class="note">collect a few of each digit, then switch the training data to <em>your digits</em> and watch how many examples it takes before the network learns <em>your</em> handwriting.</p>
-                    <div class="btn-row" id="label-pick" role="group" aria-label="label for your drawing"></div>
-                    <div class="btn-row">
-                        <button class="run-btn" id="add-example" disabled>add drawing</button>
-                    </div>
-                    <div class="btn-row">
-                        <button class="mini-btn" id="clear-data">delete all</button>
-                        <button class="mini-btn" id="export-data">export</button>
-                        <button class="mini-btn" id="import-data">import</button>
-                    </div>
-                    <textarea id="data-io" class="data-io" rows="4" hidden spellcheck="false"></textarea>
-                    <p class="note" id="data-note"></p>
-                </div>
-                <div class="gallery" id="gallery"></div>
+                <figure>
+                    <h3>Gradient descent</h3>
+                    <canvas id="bowl" class="chart" role="img" aria-label="The loss for different step sizes along the last gradient"></canvas>
+                    <label class="field"><span class="field-k">Try a different step size <span class="field-v" id="bowl-lr-out"></span></span>
+                        <input type="range" id="bowl-lr" min="0" max="100" value="40">
+                    </label>
+                    <p class="note">The network’s loss on the last batch, measured at 25 points along the gradient. A step that is too long climbs out the other side of the valley.</p>
+                </figure>
+                <figure>
+                    <h3>Backpropagation</h3>
+                    <button class="mini-btn" id="replay-bp" type="button">Replay the last backward pass</button>
+                    <p class="note">Sweeps the gradients of the last batch backward through the diagram at the top. Green lines are weights being pushed up, red ones are being pushed down.</p>
+                </figure>
             </div>
-        </section>
-    </div>
+        </div>
+        <h3>What the first layer looks for</h3>
+        <div class="weight-gallery" id="weight-gallery"></div>
+        <p class="note">Each square is one neuron’s 784 weights laid out like the image it reads. They are redrawn while you train.</p>
+    </section>
+
+    <section class="section">
+        <h2>Teach it your handwriting</h2>
+        <p class="lead">Draw a few of each digit, set the training data to your digits, and see how many examples it takes. They are kept in this browser only.</p>
+        <div class="data-grid">
+            <div>
+                <canvas id="data-draw" class="pix plot draw-pad" width="224" height="224" role="img" aria-label="Drawing pad for your dataset. Draw a digit with a mouse, finger or pen."></canvas>
+                <div class="btn-row">
+                    <button class="mini-btn" id="data-clear" type="button">Clear</button>
+                    <button class="mini-btn" id="data-undo" type="button">Undo</button>
+                </div>
+            </div>
+            <div>
+                <h3>Which digit is it?</h3>
+                <div class="btn-row seg" id="label-pick" role="group" aria-label="Label for your drawing"></div>
+                <div class="btn-row">
+                    <button class="run-btn" id="add-example" type="button" disabled>Add drawing</button>
+                </div>
+                <p class="note" id="data-note" aria-live="polite"></p>
+                <div class="btn-row">
+                    <button class="mini-btn" id="export-data" type="button">Export</button>
+                    <button class="mini-btn" id="import-data" type="button">Import</button>
+                    <button class="mini-btn" id="clear-data" type="button">Delete all</button>
+                </div>
+                <textarea id="data-io" class="data-io" rows="4" hidden spellcheck="false" aria-label="Your digits as JSON"></textarea>
+            </div>
+            <div class="gallery" id="gallery"></div>
+        </div>
+    </section>
 </main>
 
 <footer class="foot">
-    <span>every number on this page comes from a real forward or backward pass &middot; <a href="./index.html">all networks</a> &middot; <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">source</a></span>
+    <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/mlp.js"></script>
+<script type="module" src="./js/pages/mlp.js?v=3"></script>
 </body>
 </html>

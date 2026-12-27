@@ -1,23 +1,26 @@
 import { fetchWeights } from '../engine/weights.js';
-import { fetchDataset, preprocessDrawing } from '../engine/mnist.js';
+import { fetchDataset } from '../engine/mnist.js';
 import { MLP } from '../engine/mlp.js';
 import { makeSchedule, forwardNoise, tEmbed, createSampler } from '../engine/diffusion.js';
 import { mulberry32, fillGaussian } from '../engine/rng.js';
-import { drawSignedImage, drawHeat } from '../ui/heat.js';
-import { DrawBox } from '../ui/drawbox.js';
-import { createImageSampler } from './diffusion-i2i.js';
-import { buildBrushPicker, segButton, makeClickable, showLoadError } from '../ui/controls.js';
+import { drawSignedImage, drawHeat, repaintHeatmaps, forgetHeat } from '../ui/heat.js?v=3';
+import { tokens, withAlpha, classColors, onThemeChange } from '../ui/theme.js?v=3';
+import { DrawBox } from '../ui/drawbox.js?v=3';
+import { fillDigits } from '../ui/inputpanel.js?v=3';
+import { buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=3';
+import { fit, axes, keepDrawn, pixelAxes, sans } from '../ui/plot.js?v=3';
+import { createImageSampler } from './diffusion-i2i.js?v=3';
+import { aDigit, buildBrushPicker, segButton, showLoadError } from '../ui/controls.js?v=3';
+import { bindKeys } from '../ui/keys.js?v=3';
 
 const $ = (id) => document.getElementById(id);
-
-const CLASS_COLORS = [
-    '#6a9955', '#c25b4e', '#86c3d6', '#c2a24e', '#9d7bd8',
-    '#4ec2a4', '#d88ab0', '#8fb54e', '#d8873b', '#7b95d8',
-];
 
 // the class the model trains on when it is shown no label at all
 const NULL_CLASS = 10;
 const GRID_N = 9;
+
+// one decimal place more or less, with a proper minus sign
+const number = (v, places = 2) => v.toFixed(places).replace('-', '−');
 
 const state = {
     meta: null,
@@ -58,7 +61,7 @@ const state = {
             seen[i] = total ? got / total : 0;
             const pct = Math.round(((seen[0] + seen[1] + seen[2]) / 3) * 100);
             fill.style.width = `${pct}%`;
-            text.textContent = `fetching models… ${pct}%`;
+            text.textContent = `Loading digits and models, ${pct}%`;
         };
         const [dw, aw, test] = await Promise.all([
             fetchWeights('./data/weights/diffusion-ref.bin', track(0)),
@@ -66,6 +69,7 @@ const state = {
             fetchDataset('./data/mnist-test.bin', track(2)),
         ]);
         state.meta = dw.meta;
+        state.size = Object.values(dw.tensors).reduce((n, t) => n + t.data.length, 0);
         state.denoiser = new MLP(dw.meta.sizes, { task: 'regress', hidden: dw.meta.hidden }, mulberry32(1))
             .loadTensors(dw.tensors);
         state.ce = dw.tensors.ce.data;
@@ -78,8 +82,8 @@ const state = {
         throw err;
     }
     $('loader').classList.add('done');
-    $('net-status').textContent =
-        `denoiser 1.1M params · T=${state.meta.T} · samples verified by the CNN at ${(state.meta.cnnAgreement * 100).toFixed(0)}%`;
+    $('net-status').textContent = `${state.size.toLocaleString('en-US')} parameters. In testing, the network from the CNN page `
+        + `recognized ${(state.meta.cnnAgreement * 100).toFixed(0)}% of the digits it made.`;
 
     buildTabs();
     buildForward();
@@ -93,12 +97,21 @@ const state = {
 
 // ---------- tabs ----------
 function buildTabs() {
-    const tabs = document.querySelectorAll('.tab-row .seg-btn');
-    tabs.forEach((b) => {
+    const tabs = [...document.querySelectorAll('.tab-row .seg-btn')];
+    tabs.forEach((b, i) => {
+        b.addEventListener('keydown', (e) => {
+            const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+            if (to == null) return;
+            e.preventDefault();
+            const next = tabs[(to + tabs.length) % tabs.length];
+            next.focus();
+            next.click();
+        });
         b.addEventListener('click', () => {
             tabs.forEach((x) => {
                 x.classList.toggle('is-active', x === b);
                 x.setAttribute('aria-selected', String(x === b));
+                x.tabIndex = x === b ? 0 : -1;
             });
             const onDiffusion = b.dataset.tab === 'diffusion';
             $('tab-diffusion').hidden = !onDiffusion;
@@ -136,38 +149,21 @@ function predictEps(xt, t, cls) {
 
 // ---------- forward tab ----------
 function buildForward() {
-    const strip = $('fwd-samples');
-    const rand = mulberry32(77);
-    const used = new Set();
-    for (let d = 0; d < 10; d++) {
-        let idx = -1;
-        for (let tries = 0; tries < 200; tries++) {
-            const i = Math.floor(rand() * state.test.count);
-            if (state.test.labels[i] === d && !used.has(i)) { idx = i; break; }
-        }
-        if (idx < 0) continue;
-        used.add(idx);
-        const c = document.createElement('canvas');
-        c.width = 28;
-        c.height = 28;
-        c.style.width = '32px';
-        c.style.height = '32px';
-        c.className = 'pix';
-        const img = state.test.image(idx);
-        drawHeat(c, img, 28, 28, { max: 1 });
-        makeClickable(c, `noise a real ${d}`, () => {
+    fillDigits($('fwd-samples'), state.test, {
+        seed: 77,
+        label: (d) => `Add noise to ${aDigit(d)}`,
+        onPick: (img) => {
             for (let p = 0; p < 784; p++) state.fwdX0[p] = img[p] * 2 - 1;
             drawForward();
-        });
-        strip.append(c);
-    }
+        },
+    });
     // default: first sample
     const first = state.test.image(0);
     for (let p = 0; p < 784; p++) state.fwdX0[p] = first[p] * 2 - 1;
 
     $('fwd-t').addEventListener('input', drawForward);
-    drawSchedule();
     drawForward();
+    keepDrawn($('schedule'), drawSchedule);
 }
 
 function drawForward() {
@@ -177,62 +173,53 @@ function drawForward() {
     const xt = forwardNoise(state.fwdX0, state.fwdEps, abar);
     drawSignedImage($('fwd-x0'), state.fwdX0, 28, 28);
     drawSignedImage($('fwd-xt'), xt, 28, 28);
-    $('fwd-math').innerHTML =
-        `x<sub>t</sub> = √ᾱ·x₀ + √(1−ᾱ)·ε\n` +
-        `   = <b>${Math.sqrt(abar).toFixed(3)}</b>·x₀ + <b>${Math.sqrt(1 - abar).toFixed(3)}</b>·ε`;
-    drawSchedule(t);
+    $('fwd-math').innerHTML = `<i>x<sub>t</sub></i> = √<i>ᾱ</i> <i>x</i>₀ + √(1 − <i>ᾱ</i>) <i>ε</i><br>`
+        + `= <b>${Math.sqrt(abar).toFixed(3)}</b> <i>x</i>₀ + <b>${Math.sqrt(1 - abar).toFixed(3)}</b> <i>ε</i>`;
+    drawSchedule();
 }
 
-function drawSchedule(tMark = 0) {
-    const canvas = $('schedule');
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    const pad = 24;
-    ctx.strokeStyle = '#24292d';
+function drawSchedule() {
+    const c = fit($('schedule'));
+    if (!c) return;
+    const { ctx } = c;
+    const t = tokens();
+    const T = state.meta.T;
+    const at = parseInt($('fwd-t').value, 10);
+    const { xAt, yAt, left, bottom } = axes(c, {
+        x: { min: 0, max: T, ticks: [0, 50, 100, 150, 200], label: 'step t' },
+        y: { min: 0, max: 1, ticks: [0, 0.5, 1], format: (v) => `${v * 100}%`, label: 'image left' },
+    });
+    // where the slider is, read off both axes
+    ctx.strokeStyle = t.muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(left, yAt(state.alphaBar[at]));
+    ctx.lineTo(xAt(at), yAt(state.alphaBar[at]));
+    ctx.lineTo(xAt(at), bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = t.linkBlue;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(pad, h - pad);
-    ctx.lineTo(w - pad, h - pad);
+    for (let step = 0; step <= T; step++) ctx.lineTo(xAt(step), yAt(state.alphaBar[step]));
     ctx.stroke();
-
-    ctx.strokeStyle = '#86c3d6';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = t.ink;
     ctx.beginPath();
-    for (let t = 0; t <= state.meta.T; t++) {
-        const x = pad + (t / state.meta.T) * (w - 2 * pad);
-        const y = h - pad - state.alphaBar[t] * (h - 2 * pad);
-        if (t === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    const mx = pad + (tMark / state.meta.T) * (w - 2 * pad);
-    ctx.fillStyle = '#eeebe3';
-    ctx.beginPath();
-    ctx.arc(mx, h - pad - state.alphaBar[tMark] * (h - 2 * pad), 5, 0, Math.PI * 2);
+    ctx.arc(xAt(at), yAt(state.alphaBar[at]), 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#5f5c55';
-    ctx.font = '17px "Plex Mono", ui-monospace, monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText('ᾱ', 6, 20);
-    ctx.textAlign = 'right';
-    ctx.fillText('t →', w - 6, h - 6);
 }
 
 // ---------- reverse tab ----------
 function buildReverse() {
     const box = $('class-pick');
     for (let d = 0; d <= NULL_CLASS; d++) {
-        const b = segButton(box, d === NULL_CLASS ? 'any' : String(d), d === state.classIdx, () => {
+        const b = segButton(box, d === NULL_CLASS ? 'Any' : String(d), d === state.classIdx, () => {
             state.classIdx = d;
             syncGuidance();
             writeLinkState();
         });
-        b.title = d === NULL_CLASS
-            ? 'the null class — the model with no digit in mind'
-            : `condition the model on the digit ${d}`;
+        b.title = d === NULL_CLASS ? 'No digit in particular' : `Make ${aDigit(d)}`;
     }
     syncGuidance();
 
@@ -246,7 +233,7 @@ function buildReverse() {
         writeLinkState();
     });
     $('rev-steps').addEventListener('change', writeLinkState);
-    $('copy-link').addEventListener('click', copyLink);
+    $('copy-link').addEventListener('click', () => copyLink($('copy-link'), linkHash()));
     $('rev-speed').addEventListener('input', (e) => {
         state.stepMs = parseInt(e.target.value, 10);
         $('speed-out').textContent = e.target.value;
@@ -255,12 +242,12 @@ function buildReverse() {
         cancelGrid();
         startSampler();
         state.playing = true;
-        $('generate').textContent = 'restart';
+        $('generate').textContent = 'Restart';
     });
     $('rev-step').addEventListener('click', () => {
         cancelGrid();
         if (!state.sampler || state.sampler.done) startSampler();
-        state.playing = false;
+        stopPlayback();
         doStep();
     });
     $('grid-run').addEventListener('click', runGrid);
@@ -285,6 +272,14 @@ function buildReverse() {
     $('strength').addEventListener('input', syncStart);
 
     syncStart();
+
+    // only while the diffusion tab is the one showing
+    const onTab = (fn) => () => { if (!$('tab-diffusion').hidden) fn(); };
+    bindKeys({
+        g: onTab(() => $('generate').click()),
+        s: onTab(() => $('rev-step').click()),
+        x: onTab(() => $('grid-run').click()),
+    });
 }
 
 // ---------- shareable settings ----------
@@ -314,37 +309,16 @@ function readLinkState() {
 }
 
 function linkHash() {
-    const q = new URLSearchParams({
-        digit: String(state.classIdx),
+    return buildLink({
+        digit: state.classIdx,
         seed: $('seed').value,
         steps: $('rev-steps').value,
         guidance: $('guide').value,
     });
-    return `#${q}`;
 }
 
-// debounced: dragging the seed slider would otherwise hit the browser's
-// replaceState rate limit
-let linkTimer = 0;
 function writeLinkState() {
-    clearTimeout(linkTimer);
-    linkTimer = setTimeout(() => {
-        try { history.replaceState(null, '', linkHash()); } catch { /* rate limited */ }
-    }, 250);
-}
-
-async function copyLink() {
-    const url = location.href.split('#')[0] + linkHash();
-    const btn = $('copy-link');
-    try {
-        await navigator.clipboard.writeText(url);
-        btn.textContent = 'copied';
-    } catch {
-        // no clipboard access (old browser, insecure origin) — the address bar has it
-        try { history.replaceState(null, '', linkHash()); } catch { /* rate limited */ }
-        btn.textContent = 'link is in the address bar';
-    }
-    setTimeout(() => { btn.textContent = 'copy link'; }, 1800);
+    putLinkInBar(linkHash());
 }
 
 // guidance amplifies (class - null); with the null class picked there is
@@ -367,7 +341,7 @@ function tStartFromStrength() {
 function buildStart(seed) {
     const noise = fillGaussian(new Float32Array(784), mulberry32(seed));
     if (!state.revDraw || state.revDraw.empty) return { xStart: noise, tStart: state.meta.T, drawn: false };
-    const clean = preprocessDrawing(state.revDraw.value);
+    const clean = state.revDraw.input;
     const x0 = new Float32Array(784);
     for (let i = 0; i < 784; i++) x0[i] = clean[i] * 2 - 1;
     const tStart = tStartFromStrength();
@@ -412,25 +386,24 @@ function syncStart() {
     $('strength-out').textContent = strength.toFixed(2);
     const drawn = state.revDraw && !state.revDraw.empty;
     if (!drawn) {
-        $('i2i-math').textContent = `box empty — the run starts from pure noise at t = ${T}`;
+        $('i2i-math').innerHTML = `The box is empty, so a run starts from pure noise at <i>t</i> = ${T}.`;
     } else {
         const tStart = tStartFromStrength();
         const abar = state.alphaBar[tStart];
-        $('i2i-math').innerHTML =
-            `x<sub>start</sub> = √ᾱ·x₀ + √(1−ᾱ)·ε   at t = <b>${tStart}</b>\n` +
-            `      = <b>${Math.sqrt(abar).toFixed(3)}</b>·your drawing + <b>${Math.sqrt(1 - abar).toFixed(3)}</b>·ε`;
+        $('i2i-math').innerHTML = `The run starts at <i>t</i> = <b>${tStart}</b> from `
+            + `<b>${Math.sqrt(abar).toFixed(3)}</b> × your drawing + <b>${Math.sqrt(1 - abar).toFixed(3)}</b> × noise.`;
     }
     if (state.playing) return;
     const start = buildStart(parseInt($('seed').value, 10));
     drawSignedImage($('rev-xt'), start.xStart, 28, 28);
     $('rev-cap').innerHTML = drawn
-        ? `x<sub>t</sub> — will start here, t=${start.tStart}`
-        : 'x<sub>t</sub> — will start from pure noise';
+        ? '<i>x<sub>t</sub></i>, your drawing with noise, where the run will start'
+        : '<i>x<sub>t</sub></i>, the pure noise the run will start from';
 }
 
 function stopPlayback() {
     state.playing = false;
-    $('generate').textContent = 'generate';
+    $('generate').textContent = 'Generate';
 }
 
 // ---------- 3x3 grid ----------
@@ -456,10 +429,9 @@ function runGrid() {
         box.append(c);
         cells.push(c);
     }
-    const label = state.classIdx === NULL_CLASS ? 'no class at all' : `the digit ${state.classIdx}`;
-    $('grid-note').textContent =
-        `nine full runs asking for ${label}, seeds ${base} through ${base + GRID_N - 1}. ` +
-        'Same model, same settings — the only difference between these digits is the noise each one started from.';
+    const label = state.classIdx === NULL_CLASS ? 'any digit' : aDigit(state.classIdx);
+    $('grid-note').textContent = `Nine full runs asking for ${label}, with seeds ${base} to ${base + GRID_N - 1}. `
+        + 'The model and settings are the same. All that differs is the noise each one started from.';
     const run = { cancelled: false, k: 0, sampler: null, base, cells };
     state.gridRun = run;
     pumpGrid(run);
@@ -500,6 +472,7 @@ function doStep() {
     const c = document.createElement('canvas');
     c.width = 28;
     c.height = 28;
+    c.className = 'pix';
     drawSignedImage(c, rec.xt, 28, 28);
     const frameIdx = state.sampler.history.length - 1;
     c.addEventListener('pointerenter', () => renderFrame(frameIdx));
@@ -515,18 +488,19 @@ function renderFrame(i) {
     drawSignedImage($('rev-xt'), rec.xt, 28, 28);
     drawSignedImage($('rev-x0'), rec.x0Hat, 28, 28);
     drawSignedImage($('rev-eps'), rec.epsHat, 28, 28);
-    $('rev-cap').innerHTML = `x<sub>t</sub> — step ${i + 1} of ${state.plannedSteps} · t=${rec.tPrev}`;
+    $('rev-cap').innerHTML = `<i>x<sub>t</sub></i> after step ${i + 1} of ${state.plannedSteps}, <i>t</i> = ${rec.tPrev}`;
     [...$('film').children].forEach((x, k) => x.classList.toggle('is-cur', k === i));
 }
 
 // ---------- latent tab ----------
 function buildLatent() {
     state.latDraw = new DrawBox($('lat-draw'), {
-        onchange(value) {
-            const input = preprocessDrawing(value);
+        onchange() {
+            const { input } = state.latDraw;
             const z = state.enc.predict(input);
             state.z = [z[0], z[1]];
-            $('lat-z').innerHTML = `z = ( <b>${z[0].toFixed(2)}</b> , <b>${z[1].toFixed(2)}</b> )`;
+            $('lat-z').innerHTML = state.latDraw.empty ? NO_Z
+                : `<i>z</i> = (<b>${number(z[0])}</b>, <b>${number(z[1])}</b>)`;
             showRecon(input, decodeAt(z[0], z[1]));
             drawLatentMap();
         },
@@ -535,33 +509,17 @@ function buildLatent() {
     $('lat-undo').addEventListener('click', () => state.latDraw.undo());
     buildBrushPicker($('lat-brush'), (sigma) => state.latDraw.setBrush(sigma));
 
-    const strip = $('lat-samples');
-    const fillStrip = () => {
-        strip.textContent = '';
-        const rand = mulberry32(Date.now() & 0xffff);
-        for (let d = 0; d < 10; d++) {
-            let idx = -1;
-            for (let tries = 0; tries < 200; tries++) {
-                const i = Math.floor(rand() * state.test.count);
-                if (state.test.labels[i] === d) { idx = i; break; }
-            }
-            if (idx < 0) continue;
-            const c = document.createElement('canvas');
-            c.width = 28;
-            c.height = 28;
-            c.style.width = '26px';
-            c.style.height = '26px';
-            c.className = 'pix';
-            const img = state.test.image(idx);
-            drawHeat(c, img, 28, 28, { max: 1 });
-            makeClickable(c, `encode a real ${d}`, () => state.latDraw.setValue(img));
-            strip.append(c);
-        }
-    };
+    pixelAxes($('lat-draw'), 28, 7);
+    $('lat-z').innerHTML = NO_Z;
+
+    const fillStrip = () => fillDigits($('lat-samples'), state.test, {
+        label: (d) => `Load a test digit: ${d}`,
+        onPick: (img) => state.latDraw.setValue(img),
+    });
     $('lat-shuffle').addEventListener('click', fillStrip);
     fillStrip();
 
-    // encode the whole shipped test set (the scatter) — chunked to keep UI alive
+    // encode the whole test set for the scatter, in chunks to keep the page alive
     state.latentPoints = [];
     const x = new Float32Array(784);
     let i = 0;
@@ -579,12 +537,14 @@ function buildLatent() {
     const map = $('lat-map');
     let dragging = false;
     const pick = (e) => {
+        if (!latentFrame) return;
         const r = map.getBoundingClientRect();
-        const bounds = latentBounds();
-        const px = ((e.clientX - r.left) / r.width) * map.width;
-        const py = ((e.clientY - r.top) / r.height) * map.height;
-        const z0 = bounds.x0 + (px / map.width) * (bounds.x1 - bounds.x0);
-        const z1 = bounds.y1 - (py / map.height) * (bounds.y1 - bounds.y0);
+        const b = latentBounds();
+        const f = latentFrame;
+        const across = Math.max(0, Math.min(1, (e.clientX - r.left - f.left) / (f.right - f.left)));
+        const down = Math.max(0, Math.min(1, (e.clientY - r.top - f.top) / (f.bottom - f.top)));
+        const z0 = b.x0 + across * (b.x1 - b.x0);
+        const z1 = b.y1 - down * (b.y1 - b.y0);
         state.z = [z0, z1];
         decodeAt(z0, z1);
         drawLatentMap();
@@ -616,12 +576,23 @@ function buildLatent() {
     $('set-b').addEventListener('click', () => { state.zB = state.z.slice(); lerpMove(); });
     $('lerp').addEventListener('input', lerpMove);
 
+    keepDrawn(map, drawLatentMap);
     decodeAt(0, 0);
     showRecon(null, null);
+    lerpMove();
 }
 
 function lerpMove() {
-    if (!state.zA || !state.zB) return;
+    const missing = [!state.zA && 'A', !state.zB && 'B'].filter(Boolean);
+    $('lerp').disabled = missing.length > 0;
+    $('lerp-field').classList.toggle('is-off', missing.length > 0);
+    $('lerp-note').textContent = missing.length
+        ? `Move the ring somewhere and set ${missing.join(', then do the same for ')}.`
+        : 'The model never trained on the points in between, yet most of them decode to something like a digit.';
+    if (missing.length) {
+        drawLatentMap();
+        return;
+    }
     const f = $('lerp').value / 100;
     const z0 = state.zA[0] + f * (state.zB[0] - state.zA[0]);
     const z1 = state.zA[1] + f * (state.zB[1] - state.zA[1]);
@@ -635,7 +606,7 @@ function decodeAt(z0, z1) {
     const img = new Float32Array(784);
     for (let i = 0; i < 784; i++) img[i] = Math.min(1, Math.max(0, out[i]));
     drawHeat($('lat-out'), img, 28, 28, { max: 1 });
-    $('dec-z').innerHTML = `decoder( <b>${z0.toFixed(2)}</b> , <b>${z1.toFixed(2)}</b> )`;
+    $('dec-z').innerHTML = `Decoded from (<b>${number(z0)}</b>, <b>${number(z1)}</b>)`;
     return img;
 }
 
@@ -645,7 +616,8 @@ function showRecon(input, recon) {
     const canvas = $('lat-recon');
     if (state.latDraw.empty) {
         canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-        $('recon-mse').textContent = 'recon mse — draw something first';
+        forgetHeat(canvas);
+        $('recon-mse').textContent = 'What the decoder makes of your drawing appears here.';
         return;
     }
     drawHeat(canvas, recon, 28, 28, { max: 1 });
@@ -654,9 +626,11 @@ function showRecon(input, recon) {
         const d = recon[i] - input[i];
         se += d * d;
     }
-    $('recon-mse').innerHTML = `recon mse <b>${(se / 784).toFixed(3)}</b>`;
+    $('recon-mse').innerHTML = `What came back. Mean squared error <b>${(se / 784).toFixed(3)}</b> per pixel.`;
 }
 
+const NO_Z = 'Draw a digit to see its two numbers.';
+let latentFrame = null;      // where the plot sits inside its canvas
 let latentBoundsCache = null;
 function latentBounds() {
     if (latentBoundsCache && latentBoundsCache.n === state.latentPoints.length) return latentBoundsCache;
@@ -672,47 +646,72 @@ function latentBounds() {
 }
 
 function drawLatentMap() {
-    const canvas = $('lat-map');
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+    const c = fit($('lat-map'));
+    if (!c) return;
+    const { ctx } = c;
     const b = latentBounds();
-    const sx = (x) => ((x - b.x0) / (b.x1 - b.x0)) * w;
-    const sy = (y) => h - ((y - b.y0) / (b.y1 - b.y0)) * h;
+    const colors = classColors();
+    const t = tokens();
+    latentFrame = axes(c, {
+        x: { min: b.x0, max: b.x1, label: 'first number' },
+        y: { min: b.y0, max: b.y1, label: 'second number' },
+    });
+    const { xAt, yAt } = latentFrame;
 
+    ctx.globalAlpha = 0.7;
     for (const [x, y, label] of state.latentPoints) {
-        ctx.fillStyle = CLASS_COLORS[label];
-        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = colors[label];
         ctx.beginPath();
-        ctx.arc(sx(x), sy(y), 3, 0, Math.PI * 2);
+        ctx.arc(xAt(x), yAt(y), 2.6, 0, Math.PI * 2);
         ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // legend
-    ctx.font = '16px "Plex Mono", ui-monospace, monospace';
+    // each digit is named in the middle of its own dots
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     for (let d = 0; d < 10; d++) {
-        ctx.fillStyle = CLASS_COLORS[d];
-        ctx.fillText(String(d), 10 + d * 20, 20);
+        const mine = state.latentPoints.filter((p) => p[2] === d);
+        if (!mine.length) continue;
+        const middle = (k) => mine.map((p) => p[k]).sort((p, q) => p - q)[mine.length >> 1];
+        ctx.font = sans(22, 700);
+        ctx.strokeStyle = t.bg;
+        ctx.lineWidth = 5;
+        ctx.strokeText(String(d), xAt(middle(0)), yAt(middle(1)));
+        ctx.fillStyle = colors[d];
+        ctx.fillText(String(d), xAt(middle(0)), yAt(middle(1)));
     }
 
-    // interpolation line
+    // the walk from A to B
     if (state.zA && state.zB) {
-        ctx.strokeStyle = 'rgba(238,235,227,0.4)';
+        ctx.strokeStyle = withAlpha(t.ink, 0.6);
+        ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.moveTo(sx(state.zA[0]), sy(state.zA[1]));
-        ctx.lineTo(sx(state.zB[0]), sy(state.zB[1]));
+        ctx.moveTo(xAt(state.zA[0]), yAt(state.zA[1]));
+        ctx.lineTo(xAt(state.zB[0]), yAt(state.zB[1]));
         ctx.stroke();
         ctx.setLineDash([]);
     }
+    ctx.font = sans(15, 600);
+    for (const [name, z] of [['A', state.zA], ['B', state.zB]]) {
+        if (!z) continue;
+        ctx.fillStyle = t.ink;
+        ctx.beginPath();
+        ctx.arc(xAt(z[0]), yAt(z[1]), 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(name, xAt(z[0]), yAt(z[1]) - 16);
+    }
 
-    // the current point
-    ctx.strokeStyle = '#eeebe3';
-    ctx.lineWidth = 2.5;
+    // the point being decoded
+    ctx.strokeStyle = t.bg;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(sx(state.z[0]), sy(state.z[1]), 8, 0, Math.PI * 2);
+    ctx.arc(xAt(state.z[0]), yAt(state.z[1]), 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = t.ink;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 }
 
@@ -724,3 +723,14 @@ function loop(now) {
     }
     requestAnimationFrame(loop);
 }
+
+// a theme switch repaints every canvas in the new palette; the thumbnails,
+// film and grid come back through the heatmap registry
+onThemeChange(() => {
+    if (!state.meta) return;
+    repaintHeatmaps();
+    state.revDraw.render();
+    state.latDraw.render();
+    drawSchedule();
+    drawLatentMap();
+});

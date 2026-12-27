@@ -13,5 +13,5 @@ if [ ! -d "$site/frontend/public" ]; then
 fi
 
 mkdir -p "$dest"
-rsync -a --delete --exclude .DS_Store "$here/public/" "$dest/"
+rsync -a --delete --exclude .DS_Store --exclude "fonts/atkinson-next*" "$here/public/" "$dest/"
 echo "synced public/ -> $dest"
