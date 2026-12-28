@@ -10,6 +10,7 @@
 <meta name="description" content="Watch a convolutional network read a digit you draw: its kernels, feature maps and pooling at every layer, one kernel in slow motion, and a kernel of your own.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
 <script src="./js/theme-boot.js?v=5"></script>
+<link rel="stylesheet" href="./css/icons.css?v=5">
 <link rel="stylesheet" href="./css/base.css?v=5">
 <link rel="stylesheet" href="./css/demo.css?v=5">
 <link rel="stylesheet" href="./css/cnn.css?v=5">
@@ -66,13 +67,13 @@
             <h2>Your digit</h2>
             <canvas id="draw" class="pix plot draw-pad" width="224" height="224" role="img" aria-label="Drawing pad. Draw a digit with a mouse, finger or pen."></canvas>
             <div class="btn-row">
-                <button class="mini-btn" id="clear" type="button">Clear</button>
-                <button class="mini-btn" id="undo" type="button">Undo</button>
+                <button data-icon="eraser" class="mini-btn" id="clear" type="button">Clear</button>
+                <button data-icon="undo" class="mini-btn" id="undo" type="button">Undo</button>
             </div>
             <div class="btn-row seg" id="brush-pick" aria-label="Brush thickness"></div>
             <h3>Or load a test digit</h3>
             <div class="digits" id="samples"></div>
-            <div class="btn-row"><button class="mini-btn" id="shuffle-samples" type="button">Other digits</button></div>
+            <div class="btn-row"><button data-icon="shuffle" class="mini-btn" id="shuffle-samples" type="button">Other digits</button></div>
             <h3>What the network sees</h3>
             <div class="preview-row">
                 <canvas id="preview" class="pix plot" width="84" height="84" role="img" aria-label="The drawing after centering and scaling"></canvas>
@@ -170,9 +171,9 @@
                 <div class="k-pick" id="scan-kernel-pick" role="group" aria-label="Kernel to scan with"></div>
             </div>
             <div class="btn-row">
-                <button class="run-btn" id="scan-play" type="button">Scan</button>
-                <button class="mini-btn" id="scan-step" type="button">Step</button>
-                <button class="mini-btn" id="scan-reset" type="button">Reset</button>
+                <button data-icon="play" class="run-btn" id="scan-play" type="button">Scan</button>
+                <button data-icon="right" class="mini-btn" id="scan-step" type="button">Step</button>
+                <button data-icon="refresh" class="mini-btn" id="scan-reset" type="button">Reset</button>
             </div>
             <label class="field"><span class="field-k">Speed</span>
                 <input type="range" id="scan-speed" min="1" max="24" value="6">
@@ -197,7 +198,7 @@
                 <div class="btn-row" id="kernel-presets"></div>
                 <p class="note" id="norm-note"></p>
                 <div class="btn-row">
-                    <button class="mini-btn" id="copy-link" type="button" title="Copy a link that opens this page with this kernel, the normalize setting and the scan kernel">Copy link to this kernel</button>
+                    <button data-icon="link" class="mini-btn" id="copy-link" type="button" title="Copy a link that opens this page with this kernel, the normalize setting and the scan kernel">Copy link to this kernel</button>
                 </div>
             </div>
             <figure>

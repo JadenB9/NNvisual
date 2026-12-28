@@ -10,6 +10,7 @@
 <meta name="description" content="A small transformer trained on Shakespeare writes in your browser, one character at a time. See where its attention heads look and how each character is picked.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
 <script src="./js/theme-boot.js?v=5"></script>
+<link rel="stylesheet" href="./css/icons.css?v=5">
 <link rel="stylesheet" href="./css/base.css?v=5">
 <link rel="stylesheet" href="./css/demo.css?v=5">
 <link rel="stylesheet" href="./css/transformer.css?v=5">
@@ -100,7 +101,7 @@
             <label class="check"><input type="checkbox" id="greedy"> Always take the likeliest (greedy)</label>
             <p class="note">Temperature reshapes the scores, top-k keeps the k best, and top-p keeps the smallest set of those that adds up to p. The bars show what is left. None of the three can change which score is largest, so they are off in greedy mode.</p>
             <div class="btn-row">
-                <button class="mini-btn" id="copy-link" type="button" title="Copy a link that writes exactly this text again: same prompt, settings, seed and length">Copy link to this text</button>
+                <button data-icon="link" class="mini-btn" id="copy-link" type="button" title="Copy a link that writes exactly this text again: same prompt, settings, seed and length">Copy link to this text</button>
             </div>
         </div>
 
@@ -112,9 +113,9 @@
                     <p class="note"><span id="ctx-use"></span> It never sees more than the last 64.</p>
                     <div class="write-row">
                         <div class="btn-row">
-                            <button class="run-btn" id="autoplay" type="button">Generate</button>
-                            <button class="mini-btn" id="step" type="button" title="Write one character">Step</button>
-                            <button class="mini-btn" id="reset" type="button">Reset</button>
+                            <button data-icon="play" class="run-btn" id="autoplay" type="button">Generate</button>
+                            <button data-icon="right" class="mini-btn" id="step" type="button" title="Write one character">Step</button>
+                            <button data-icon="refresh" class="mini-btn" id="reset" type="button">Reset</button>
                         </div>
                         <label class="field"><span class="field-k">Speed <span class="field-v" id="speed-out">4 per second</span></span>
                             <input type="range" id="speed" min="1" max="12" value="4">
