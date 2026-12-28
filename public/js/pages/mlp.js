@@ -1,18 +1,18 @@
 import { mulberry32, shuffle } from '../engine/rng.js';
-import { fillDigits } from '../ui/inputpanel.js?v=3';
-import { fit, axes, keepDrawn, pixelAxes, sans } from '../ui/plot.js?v=3';
+import { fillDigits } from '../ui/inputpanel.js?v=5';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=5';
 import { MLP } from '../engine/mlp.js';
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
-import { DrawBox } from '../ui/drawbox.js?v=3';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=3';
-import { tokens, onThemeChange } from '../ui/theme.js?v=3';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=3';
-import { bindKeys } from '../ui/keys.js?v=3';
-import { Bars } from '../ui/bars.js?v=3';
-import { LineChart } from '../ui/charts.js?v=3';
-import { Pipeline } from './mlp-pipeline.js?v=3';
-import { aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=3';
+import { DrawBox } from '../ui/drawbox.js?v=5';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=5';
+import { tokens, onThemeChange } from '../ui/theme.js?v=5';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=5';
+import { bindKeys } from '../ui/keys.js?v=5';
+import { Bars } from '../ui/bars.js?v=5';
+import { LineChart } from '../ui/charts.js?v=5';
+import { Pipeline } from './mlp-pipeline.js?v=5';
+import { aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -56,8 +56,8 @@ let pinned = null;   // description of the run pinned on the charts
 // ---------- dom ----------
 const pipeline = new Pipeline($('pipeline'), $('inspector'), $('insp-heat'), $('insp-text'));
 const bars = new Bars($('bars'), [...Array(10).keys()].map(String));
-const lossChart = new LineChart($('chart-loss'), [{ color: 'linkBlue', label: 'This run' }], { emptyMax: 2.4, format: (v) => v.toFixed(3) });
-const accChart = new LineChart($('chart-acc'), [{ color: 'linkBlue', label: 'This run' }], { yMax: 1, format: (v) => `${(v * 100).toFixed(1)}%` });
+const lossChart = new LineChart($('chart-loss'), [{ color: 'mark', label: 'This run' }], { emptyMax: 2.4, format: (v) => v.toFixed(3) });
+const accChart = new LineChart($('chart-acc'), [{ color: 'mark', label: 'This run' }], { yMax: 1, format: (v) => `${(v * 100).toFixed(1)}%` });
 
 const EXAMPLE = 35;     // the 4 on the home page
 const draw = new DrawBox($('draw'), { onchange: onDrawChange });
@@ -448,7 +448,7 @@ function drawBowl() {
     if (!state.probe) {
         const p = axes(c, { x: { min: 0, max: 1, ticks: [], label: 'step size' }, y: { min: 0, max: 1, ticks: [] } });
         ctx.fillStyle = t.muted;
-        ctx.font = sans(14);
+        ctx.font = mono(12);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('Train one batch to measure this', (p.left + p.right) / 2, (p.top + p.bottom) / 2);
@@ -463,7 +463,7 @@ function drawBowl() {
         y: { min: lo - room * 0.4, max: hi + room, format: (v) => String(Number(v.toPrecision(3))) },
     });
 
-    ctx.strokeStyle = t.linkBlue;
+    ctx.strokeStyle = t.mark;
     ctx.lineWidth = 2;
     ctx.beginPath();
     alphas.forEach((a, i) => ctx.lineTo(xAt(a), yAt(losses[i])));
@@ -486,11 +486,16 @@ function drawBowl() {
         ctx.beginPath();
         ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = sans(14, 600);
+        ctx.font = mono(12, 700);
         ctx.textBaseline = 'alphabetic';
         const half = ctx.measureText(label).width / 2;
         ctx.textAlign = 'center';
-        ctx.fillText(label, Math.max(left + half + 6, Math.min(right - half - 6, x)), y - 11);
+        const lx = Math.max(left + half + 6, Math.min(right - half - 6, x));
+        ctx.lineWidth = 5;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = t.page;       // keeps the curve out of the letters
+        ctx.strokeText(label, lx, y - 11);
+        ctx.fillText(label, lx, y - 11);
     };
     const step = sliderStep();
     // the two labels would sit on top of each other for a tiny step

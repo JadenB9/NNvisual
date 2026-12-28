@@ -17,19 +17,19 @@
 .title .model { margin: 6px 0 0; color: var(--text); }
 .title .abstract { margin: 4px 0 0; max-width: 82ch; }
 
-#net-status { margin: 4px 0 0; color: var(--muted); font: 14px/1.45 var(--sans); }
+#net-status { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 
-.section { border-top: 1px solid var(--border-strong); padding: 20px 0 36px; }
+.section { border-top: 1px solid var(--border); padding: 20px 0 36px; }
 .section > h2 { margin-bottom: 6px; }
 .section > .lead { margin: 0 0 18px; max-width: 78ch; }
 
 .panel { min-width: 0; }
 .panel h3 { margin: 22px 0 8px; }
 .panel h3:first-child, .panel h2:first-child + h3 { margin-top: 0; }
-.panel h2 { font-size: 20px; margin-bottom: 10px; }
+.panel h2 { font-size: 16px; margin-bottom: 10px; }
 
 /* caption under a plot, and small print under a control */
-.note { margin: 8px 0 0; color: var(--muted); font-size: 16px; line-height: 1.42; max-width: 72ch; }
+.note { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 80ch; }
 .note:empty { display: none; }
 .note i, .math i { font-style: italic; }
 
@@ -37,14 +37,14 @@
 
 .pix { image-rendering: pixelated; }
 
-.plot { border: 1px solid var(--border-strong); background: var(--bg); }
+.plot { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); }
 
 /* an image plot carries its pixel numbers on two sides, like imshow does */
 .axes {
     position: relative;
     margin: 0 0 32px 24px;
-    font: 12px/1 var(--sans);
-    font-feature-settings: "tnum";
+    font-size: 12px;
+    line-height: 1;
     color: var(--muted);
 }
 
@@ -61,7 +61,7 @@
 
 /* real digits to load, five to a row */
 .digits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-.digits canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--border); cursor: pointer; }
+.digits canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .digits canvas:hover { border-color: var(--text-bright); }
 
 /* ---------- controls ---------- */
@@ -70,14 +70,14 @@
     min-height: 34px;
     padding: 6px 12px;
     border: 1px solid var(--border-strong);
-    border-radius: 2px;
+    border-radius: var(--radius);
     background: none;
     color: var(--text-bright);
     font: 14px/1.3 var(--sans);
     cursor: pointer;
 }
 
-.mini-btn:hover, .seg-btn:hover { background: var(--surface-2); }
+.mini-btn:hover, .seg-btn:hover { background: var(--surface-2); border-color: var(--text); }
 .mini-btn:disabled, .run-btn:disabled { color: var(--faint); border-color: var(--border); background: none; cursor: default; }
 
 .run-btn { background: var(--text-bright); border-color: var(--text-bright); color: var(--page); font-weight: 600; }
@@ -88,6 +88,8 @@
 /* one choice out of a few: joined buttons */
 .seg { gap: 0; padding: 1px 0 0 1px; }
 .seg .seg-btn { margin: -1px 0 0 -1px; border-radius: 0; }
+.seg .seg-btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg .seg-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 .seg-btn.is-active { background: var(--text-bright); border-color: var(--text-bright); color: var(--page); }
 
 .field { display: block; margin-top: 12px; }
@@ -98,20 +100,21 @@
     gap: 10px;
     margin-bottom: 5px;
     color: var(--text);
-    font: 14px/1.35 var(--sans);
+    font-size: 14px;
+    line-height: 1.4;
 }
 
-.field-v { color: var(--text-bright); font-weight: 600; font-feature-settings: "tnum"; }
+.field-v { color: var(--text-bright); font-weight: 700; }
 
 .field select, .field input[type="text"], .data-io {
     width: 100%;
     min-height: 34px;
     padding: 5px 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 2px;
+    border-radius: var(--radius);
     background: var(--bg);
     color: var(--text-bright);
-    font: 15px/1.4 var(--sans);
+    font: 14px/1.4 var(--sans);
 }
 
 .field input[type="range"] { display: block; width: 100%; margin: 0; accent-color: var(--text-bright); }
@@ -123,46 +126,47 @@
     gap: 8px;
     align-items: center;
     margin-top: 12px;
-    font: 14px/1.35 var(--sans);
+    font-size: 14px;
+    line-height: 1.4;
     cursor: pointer;
 }
 
 .check input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--text-bright); }
 
-.keys { font: 14px/1.9 var(--sans); }
+.keys { font-size: 14px; line-height: 2; }
 
 kbd {
     padding: 1px 6px;
-    border: 1px solid var(--border-strong);
-    border-radius: 2px;
+    border: 1px solid var(--border-strong); border-radius: 4px;
     color: var(--text-bright);
-    font: 13px/1.3 var(--sans);
+    font: 12px/1.3 var(--mono);
 }
 
 /* ---------- ten outputs as a bar chart ---------- */
 
 .bar-row {
     display: grid;
-    grid-template-columns: 1.4em 1fr 3.9em;
+    grid-template-columns: 1.4em 1fr 4.4em;
     align-items: center;
     gap: 8px;
     color: var(--muted);
-    font: 14px/1 var(--sans);
+    font-size: 14px;
+    line-height: 1;
 }
 
 .bar-label { text-align: right; }
-.bar-value { text-align: right; font-feature-settings: "tnum"; }
+.bar-value { text-align: right; }
 .bar-track { position: relative; height: 25px; border-left: 1px solid var(--border-strong); }
 .bar-fill { position: absolute; inset: 5px auto 5px 0; width: 0; background: var(--faint); transition: width 0.15s linear; }
 
 .bar-row.is-top { color: var(--text-bright); font-weight: 600; }
 .bar-row.is-top .bar-fill { background: var(--text-bright); }
 
-.pred { margin: 0 0 8px; color: var(--text-bright); font: 600 96px/0.95 var(--serif); }
+.pred { margin: 0 0 8px; color: var(--text-bright); font-weight: 700; font-size: 84px; line-height: 1; }
 
 /* ---------- numbers written out ---------- */
 
-.math { margin: 10px 0 0; color: var(--text); font-size: 17px; line-height: 1.6; }
+.math { margin: 10px 0 0; color: var(--text); font-size: 15px; line-height: 1.7; }
 .math b { color: var(--text-bright); font-weight: 600; }
 .math sub { font-size: 0.72em; line-height: 0; }
 

@@ -1,6 +1,6 @@
 // 28x28 drawing surface with a soft MNIST-style brush. The value is a
 // Float32Array in [0,1]; every stroke fires onchange (per animation frame).
-import { tokens, hexToRgb, withAlpha } from './theme.js?v=3';
+import { tokens, hexToRgb, withAlpha } from './theme.js?v=5';
 import { preprocessDrawing } from '../engine/mnist.js';
 
 export class DrawBox {

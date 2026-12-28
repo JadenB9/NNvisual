@@ -1,9 +1,9 @@
-import { DrawBox } from './drawbox.js?v=3';
-import { drawHeat } from './heat.js?v=3';
-import { pixelAxes } from './plot.js?v=3';
+import { DrawBox } from './drawbox.js?v=5';
+import { drawHeat } from './heat.js?v=5';
+import { pixelAxes } from './plot.js?v=5';
 import { mulberry32 } from '../engine/rng.js';
 
-import { makeClickable } from './controls.js?v=3';
+import { makeClickable } from './controls.js?v=5';
 
 // One random test digit of each class, 0 to 9, as buttons. onPick receives the
 // Float32Array(784); label(d) names the button.

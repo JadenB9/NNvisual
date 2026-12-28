@@ -4,7 +4,7 @@
     display: grid;
     grid-template-columns: 250px minmax(0, 1fr) 210px;
     gap: 32px;
-    border-top: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border);
     padding: 20px 0 32px;
 }
 
@@ -22,16 +22,16 @@
 }
 
 .stage.joined { border-top: 0; margin-top: 0; padding-top: 12px; }
-.panel .stage h3 { margin: 0; font-size: 17px; }
-.stage p { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.35; }
+.panel .stage h3 { margin: 0; }
+.stage p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
 .k-row, .m-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .k-row canvas, .m-row canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--border-strong); }
 /* a kernel is drawn small, above the left edge of the map it makes */
 .k-row canvas { width: 62%; }
 .m-row canvas { cursor: pointer; }
-.m-row canvas:hover { border-color: var(--link-blue); }
-.m-row canvas.is-open { outline: 2px solid var(--link-blue); outline-offset: 0; }
+.m-row canvas:hover { border-color: var(--mark); }
+.m-row canvas.is-open { outline: 2px solid var(--mark); outline-offset: 0; }
 
 .flat-strip { width: 100%; height: 14px; margin-top: 10px; border: 1px solid var(--border-strong); }
 
@@ -39,7 +39,7 @@
 #insp-map { flex-shrink: 0; width: 210px; height: 210px; }
 .fm-inspector h3 { margin: 0 0 8px; }
 .fm-inspector .mini-btn { margin-top: 12px; }
-.insp-kernel { display: flex; gap: 10px; align-items: center; font: 14px/1.3 var(--sans); }
+.insp-kernel { display: flex; gap: 10px; align-items: center; font-size: 14px; line-height: 1.4; }
 .insp-kernel canvas { width: 54px; height: 54px; }
 
 /* ---------- one kernel at work ---------- */
@@ -48,11 +48,11 @@
 .scan-grid figure, .play-grid figure { margin: 0; }
 #scan-input, #scan-map, #play-out { width: 100%; height: auto; aspect-ratio: 1; }
 
-.scan-mid h3 { margin-bottom: 10px; font-size: 17px; }
+.scan-mid h3 { margin-bottom: 10px; }
 
-.arith { border-collapse: collapse; width: 100%; table-layout: fixed; font: 15px/1.3 var(--sans); font-feature-settings: "tnum"; }
+.arith { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px; line-height: 1.4; }
 .arith td { border: 1px solid var(--border-strong); padding: 9px 4px; text-align: center; color: var(--muted); }
-.arith b { display: block; color: var(--text-bright); font-weight: 600; }
+.arith b { display: block; color: var(--text-bright); font-weight: 700; }
 .arith b.pos { color: var(--ok); }
 .arith b.neg { color: var(--err); }
 #arith-sum { min-height: 3.2em; }
@@ -84,11 +84,10 @@
     height: 64px;
     margin: -1px 0 0 -1px;
     border: 1px solid var(--border-strong);
-    border-radius: 0;
+    border-radius: var(--radius);
     background: var(--bg);
     color: var(--text-bright);
-    font: 19px/1 var(--sans);
-    font-feature-settings: "tnum";
+    font: 17px/1 var(--mono);
     text-align: center;
 }
 

@@ -1,24 +1,24 @@
 /* Diffusion page: noise going in on the left, coming out on the right; the
    latent plane on a second tab. */
 
-.tab-row { display: flex; gap: 30px; border-bottom: 1px solid var(--border-strong); }
+.tab-row { display: flex; gap: 26px; border-bottom: 1px solid var(--border); }
 
 .tab-row .seg-btn {
     margin-bottom: -1px;
     padding: 8px 0 10px;
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-bottom: 1px solid transparent;
     background: none;
     color: var(--muted);
-    font: 600 20px/1.2 var(--serif);
+    font: 700 15px/1.3 var(--mono);
 }
 
-.tab-row .seg-btn:hover { color: var(--text-bright); }
+.tab-row .seg-btn:hover { background: none; border-color: transparent; color: var(--text-bright); }
 .tab-row .seg-btn.is-active { color: var(--text-bright); border-bottom-color: var(--text-bright); }
 
 .tab-page { padding: 22px 0 32px; }
 .tab-page figure { margin: 0; }
-.tab-page figcaption { margin-top: 7px; color: var(--muted); font-size: 16px; line-height: 1.35; }
+.tab-page figcaption { margin-top: 7px; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .tab-page sub { font-size: 0.72em; line-height: 0; }
 
 .two { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 52px; }
@@ -42,7 +42,7 @@
 
 .film { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; min-height: 42px; max-width: 720px; margin-top: 14px; }
 .film canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--border); cursor: pointer; }
-.film canvas.is-cur { outline: 2px solid var(--link-blue); }
+.film canvas.is-cur { outline: 2px solid var(--mark); }
 .film:empty { min-height: 0; margin: 0; }
 .film:focus-visible { outline-offset: 5px; }
 

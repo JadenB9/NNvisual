@@ -1,13 +1,13 @@
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
 import { ConvNet, conv2dForward } from '../engine/conv.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=3';
-import { tokens, onThemeChange } from '../ui/theme.js?v=3';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=3';
-import { bindKeys } from '../ui/keys.js?v=3';
-import { Bars } from '../ui/bars.js?v=3';
-import { initInputPanel } from '../ui/inputpanel.js?v=3';
-import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=3';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=5';
+import { tokens, onThemeChange } from '../ui/theme.js?v=5';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=5';
+import { bindKeys } from '../ui/keys.js?v=5';
+import { Bars } from '../ui/bars.js?v=5';
+import { initInputPanel } from '../ui/inputpanel.js?v=5';
+import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -259,7 +259,7 @@ function drawPreviewWithField(rect) {
     const ctx = canvas.getContext('2d');
     const px = canvas.width / 28;
     const [x, y, w, h] = rect;
-    ctx.strokeStyle = tokens().linkBlue;
+    ctx.strokeStyle = tokens().mark;
     ctx.lineWidth = 2;
     ctx.strokeRect(x * px + 1, y * px + 1, Math.min(w, 28 - x) * px - 2, Math.min(h, 28 - y) * px - 2);
 }
@@ -392,7 +392,7 @@ function drawScan() {
     drawHeat(inC, state.input, 28, 28, { max: 1 });
     const ctx = inC.getContext('2d');
     const px = inC.width / 28;
-    ctx.strokeStyle = tokens().linkBlue;
+    ctx.strokeStyle = tokens().mark;
     ctx.lineWidth = 2;
     ctx.strokeRect(ox * px + 0.5, oy * px + 0.5, 3 * px - 1, 3 * px - 1);
 

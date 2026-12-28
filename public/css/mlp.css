@@ -4,7 +4,7 @@
     display: grid;
     grid-template-columns: 250px minmax(0, 1fr) 210px;
     gap: 32px;
-    border-top: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border);
     padding: 20px 0 32px;
 }
 
@@ -13,7 +13,7 @@
 #preview { flex-shrink: 0; width: 86px; height: 86px; }
 
 .pipeline-panel { display: flex; flex-direction: column; }
-.shape-note { margin-left: 8px; color: var(--muted); font: 14px/1 var(--sans); }
+.shape-note { margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 400; }
 
 .pipeline-wrap { position: relative; flex: 1; min-height: 540px; }
 #pipeline { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -24,17 +24,17 @@
     display: none;
     width: 240px;
     padding: 12px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border-strong); border-radius: 10px;
     background: var(--page);
     pointer-events: none;
 }
 
 .inspector.show { display: block; }
-.inspector dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 8px 0 0; font: 14px/1.4 var(--sans); }
-.inspector dd { margin: 0; text-align: right; font-feature-settings: "tnum"; color: var(--text-bright); }
-.inspector b { font: 600 17px/1.2 var(--serif); color: var(--text-bright); }
+.inspector dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.inspector dd { margin: 0; text-align: right; color: var(--text-bright); }
+.inspector b { font-weight: 700; font-size: 15px; color: var(--text-bright); }
 .inspector canvas { margin-bottom: 8px; }
-.inspector p { margin: 6px 0 0; font-size: 15px; line-height: 1.35; color: var(--muted); }
+.inspector p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 
 /* ---------- training ---------- */
 
@@ -51,20 +51,20 @@
     gap: 4px;
     padding: 4px 0;
     border-bottom: 1px solid var(--border);
-    font: 14px/1.3 var(--sans);
+    font-size: 14px;
+    line-height: 1.3;
 }
 
 .lc-label { flex: 1; }
-.lc-count { min-width: 2.2em; text-align: center; color: var(--text-bright); font-size: 16px; font-weight: 600; font-feature-settings: "tnum"; }
+.lc-count { min-width: 2.2em; text-align: center; color: var(--text-bright); font-size: 15px; font-weight: 700; }
 
 .lc-btn {
     width: 30px;
     height: 30px;
-    border: 1px solid var(--border-strong);
-    border-radius: 2px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
     background: none;
     color: var(--text-bright);
-    font: 17px/1 var(--sans);
+    font: 16px/1 var(--mono);
     cursor: pointer;
 }
 
@@ -79,13 +79,14 @@
     display: grid;
     grid-template-columns: 1fr auto;
     margin: 16px 0 0;
-    border-top: 1px solid var(--border-strong);
-    border-bottom: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
     padding: 5px 0;
-    font: 14px/1.7 var(--sans);
+    font-size: 14px;
+    line-height: 1.8;
 }
 
-.stats dd { margin: 0; text-align: right; color: var(--text-bright); font-weight: 600; font-feature-settings: "tnum"; }
+.stats dd { margin: 0; text-align: right; color: var(--text-bright); font-weight: 700; }
 
 .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 36px; align-content: start; }
 .charts figure { margin: 0; }
@@ -105,14 +106,14 @@
 .data-grid h3 { margin: 0; }
 #label-pick .seg-btn { flex: 1 0 20%; }
 #add-example { width: 100%; }
-.data-io { margin-top: 10px; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+.data-io { margin-top: 10px; font-size: 13px; }
 
 .gallery .note { margin: 0; }
 .g-row { display: grid; grid-template-columns: 1.6em 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .g-row:first-child { padding-top: 0; }
-.g-label { font: 600 24px/1.3 var(--serif); color: var(--text-bright); }
+.g-label { font-weight: 700; font-size: 18px; line-height: 2; color: var(--text-bright); }
 .g-thumbs { display: flex; flex-wrap: wrap; gap: 5px; }
-.g-thumbs canvas { width: 36px; height: 36px; border: 1px solid var(--border); cursor: pointer; }
+.g-thumbs canvas { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .g-thumbs canvas:hover, .g-thumbs canvas:focus-visible { border-color: var(--err); outline-color: var(--err); }
 
 @media (max-width: 1100px) {

@@ -5,7 +5,7 @@
 // at people who chose light.
 (function () {
     const root = document.documentElement;
-    const COLOR = { dark: '#24282b', light: '#ffffff' };
+    const COLOR = { dark: '#0a0a0a', light: '#ffffff' };
 
     function wanted() {
         try {

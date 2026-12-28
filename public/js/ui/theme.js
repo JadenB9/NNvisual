@@ -3,7 +3,7 @@
 // new palette instead of leaving dark-only pixels on a light page.
 
 const NAMES = ['page', 'bg', 'surface', 'surface-2', 'border', 'border-strong', 'text', 'text-bright',
-    'muted', 'faint', 'ok', 'err', 'link-blue', 'ink', 'gold'];
+    'muted', 'faint', 'ok', 'err', 'ink', 'mark', 'lower', 'gold'];
 
 let cache = null;
 let cacheFor = null;

@@ -1,12 +1,10 @@
-// What the plots share: sharp canvases that follow their CSS size, the two
-// fonts, axes with round-number ticks, and pixel numbers around an image.
-import { tokens } from './theme.js?v=3';
+// What the plots share: sharp canvases that follow their CSS size, the font,
+// axes with round-number ticks, and pixel numbers around an image.
+import { tokens } from './theme.js?v=5';
 
-const SANS = '"Atkinson", "Segoe UI", system-ui, sans-serif';
-const SERIF = '"STIX Two", "STIX Two Text", Cambria, Georgia, serif';
+const MONO = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
 
-export const sans = (px, weight = 400) => `${weight} ${px}px ${SANS}`;
-export const serif = (px, style = 'normal') => `${style} ${px}px ${SERIF}`;
+export const mono = (px, weight = 400) => `${weight} ${px}px ${MONO}`;
 
 // Match the bitmap to the element and the screen, and draw in CSS pixels.
 // Null while the canvas isn't laid out (inside a hidden tab, for one).
@@ -30,7 +28,7 @@ export function fit(canvas) {
 export function keepDrawn(canvas, draw) {
     new ResizeObserver(() => draw()).observe(canvas);
     if (document.fonts) {
-        Promise.all([sans(14), sans(14, 600), serif(14), serif(14, 'italic')].map((f) => document.fonts.load(f)))
+        Promise.all([mono(14), mono(14, 700)].map((f) => document.fonts.load(f)))
             .then(() => draw(), () => {});
     }
 }
@@ -60,7 +58,7 @@ export function axes({ ctx, w, h }, { x, y }) {
     const xAt = (v) => left + ((v - x.min) / (x.max - x.min)) * (right - left);
     const yAt = (v) => bottom - ((v - y.min) / (y.max - y.min)) * (bottom - top);
 
-    ctx.font = sans(13);
+    ctx.font = mono(12);
     ctx.lineWidth = 1;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';

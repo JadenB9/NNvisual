@@ -74,7 +74,7 @@ public/           the deployable site (static, self-contained)
   js/engine/      the math: tensor ops, mlp, conv, transformer, diffusion
   js/pages/       one controller per demo
   js/ui/          draw box, heatmaps, bars, charts, plot axes, theme
-  fonts/          STIX Two and Atkinson Hyperlegible Next, with their licenses
+  fonts/          IBM Plex Sans, Space Grotesk and JetBrains Mono, with their license
   data/           mnist subsets + fp16 model weights
 training/         numpy trainers + dataset packer (python3 + numpy only)
 tests/            engine tests + golden gates pinning JS to the trainers
@@ -102,9 +102,9 @@ Corinna Cortes, licensed
 
 ## Fonts
 
-STIX Two Text (The STIX Fonts Project Authors) and Atkinson Hyperlegible Next
-(Braille Institute of America), both under the SIL Open Font License 1.1. The
-site has its own copy of Atkinson at `/fonts/`, so the sync leaves that one out.
+IBM Plex Sans, Space Grotesk and JetBrains Mono, under the SIL Open Font
+License 1.1. The site has its own copies at `/fonts/`, so the sync points there and
+leaves these out.
 
 ## License
 

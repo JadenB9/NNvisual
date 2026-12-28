@@ -1,6 +1,6 @@
-import figures from './home-figures.js?v=3';
-import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=3';
-import { fit, keepDrawn, sans, serif } from '../ui/plot.js?v=3';
+import figures from './home-figures.js?v=5';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=5';
+import { fit, keepDrawn, mono } from '../ui/plot.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -105,7 +105,7 @@ function drawMlp() {
     mlp.out.forEach((p, i) => {
         const y = yOf(10, i);
         ctx.textAlign = 'center';
-        ctx.font = sans(15, i === best ? 600 : 400);
+        ctx.font = mono(13, i === best ? 600 : 400);
         ctx.fillStyle = i === best ? t.textBright : t.muted;
         ctx.fillText(String(i), xOut + 22, y + 1);
         const len = p * (barRoom - 58);
@@ -155,12 +155,12 @@ function drawTransformer() {
     const from = w < 480 ? text.indexOf('parting') : 0;
     const shown = text.slice(from);
     const slot = w - (w < 480 ? 92 : 118);
-    ctx.font = serif(100);
+    ctx.font = mono(100);
     const px = Math.min(32, ((slot - 4) / ctx.measureText(shown).width) * 100);
     const row = 24;
     const base = h - row * (next.length - 1) - 12;
 
-    ctx.font = serif(px);
+    ctx.font = mono(px);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = t.text;
@@ -170,7 +170,7 @@ function drawTransformer() {
 
     const last = shown.length - 1;
     const y = base - px * 0.82;
-    ctx.strokeStyle = t.linkBlue;
+    ctx.strokeStyle = t.mark;
     for (let i = 0; i < last; i++) {
         const p = attention[from + i];
         if (p < 0.01) continue;
@@ -188,12 +188,12 @@ function drawTransformer() {
     next.forEach(([ch, p], i) => {
         const cy = base + i * row;
         ctx.textAlign = 'left';
-        ctx.font = serif(i === 0 ? px : Math.min(px, 21));
-        ctx.fillStyle = i === 0 ? t.linkBlue : t.muted;
+        ctx.font = mono(i === 0 ? px : Math.min(px, 21));
+        ctx.fillStyle = i === 0 ? t.mark : t.muted;
         ctx.fillText(ch, slot, cy);
-        ctx.fillStyle = i === 0 ? t.linkBlue : t.faint;
+        ctx.fillStyle = i === 0 ? t.mark : t.faint;
         ctx.fillRect(slot + 22, cy - 11, Math.max(1, p * room), 11);
-        ctx.font = sans(14);
+        ctx.font = mono(12);
         ctx.fillStyle = i === 0 ? t.textBright : t.muted;
         ctx.fillText(percent(p), slot + 28 + p * room, cy);
     });
@@ -218,7 +218,7 @@ function drawDiffusion() {
     const y2 = head + size + 12 + head;
     shown.forEach((f, i) => {
         const x = Math.round(1 + i * stepX);
-        ctx.font = sans(14);
+        ctx.font = mono(12);
         ctx.fillStyle = t.muted;
         ctx.fillText(i === 0 ? `Step ${f.step}` : String(f.step), x, head - 9);
         image(ctx, f.noisy, 28, 28, x, head, size);

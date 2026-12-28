@@ -1,6 +1,6 @@
-import { drawHeat } from '../ui/heat.js?v=3';
-import { tokens, withAlpha } from '../ui/theme.js?v=3';
-import { keepDrawn, sans } from '../ui/plot.js?v=3';
+import { drawHeat } from '../ui/heat.js?v=5';
+import { tokens, withAlpha } from '../ui/theme.js?v=5';
+import { keepDrawn, mono } from '../ui/plot.js?v=5';
 
 // Renders the whole forward pass: input grid -> unrolled 784 strip -> layer
 // columns -> output digits. Everything drawn is read straight off the last
@@ -229,7 +229,7 @@ export class Pipeline {
         }
 
         // ---- nodes ----
-        ctx.font = sans(14);
+        ctx.font = mono(12);
         for (let l = 1; l < sizes.length; l++) {
             const count = sizes[l];
             const radius = g.nodeR(count);
@@ -249,7 +249,7 @@ export class Pipeline {
                 ctx.fillStyle = withAlpha(t.ink, v);
                 ctx.fill();
                 const pointed = this.hover && this.hover.layer === l && this.hover.index === i;
-                ctx.strokeStyle = pointed ? t.linkBlue : t.muted;
+                ctx.strokeStyle = pointed ? t.mark : t.muted;
                 ctx.lineWidth = pointed ? 3 : 1;
                 ctx.stroke();
                 if (l === sizes.length - 1) {

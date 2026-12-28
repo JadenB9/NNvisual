@@ -3,15 +3,15 @@ import { fetchDataset } from '../engine/mnist.js';
 import { MLP } from '../engine/mlp.js';
 import { makeSchedule, forwardNoise, tEmbed, createSampler } from '../engine/diffusion.js';
 import { mulberry32, fillGaussian } from '../engine/rng.js';
-import { drawSignedImage, drawHeat, repaintHeatmaps, forgetHeat } from '../ui/heat.js?v=3';
-import { tokens, withAlpha, classColors, onThemeChange } from '../ui/theme.js?v=3';
-import { DrawBox } from '../ui/drawbox.js?v=3';
-import { fillDigits } from '../ui/inputpanel.js?v=3';
-import { buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=3';
-import { fit, axes, keepDrawn, pixelAxes, sans } from '../ui/plot.js?v=3';
-import { createImageSampler } from './diffusion-i2i.js?v=3';
-import { aDigit, buildBrushPicker, segButton, showLoadError } from '../ui/controls.js?v=3';
-import { bindKeys } from '../ui/keys.js?v=3';
+import { drawSignedImage, drawHeat, repaintHeatmaps, forgetHeat } from '../ui/heat.js?v=5';
+import { tokens, withAlpha, classColors, onThemeChange } from '../ui/theme.js?v=5';
+import { DrawBox } from '../ui/drawbox.js?v=5';
+import { fillDigits } from '../ui/inputpanel.js?v=5';
+import { buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=5';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=5';
+import { createImageSampler } from './diffusion-i2i.js?v=5';
+import { aDigit, buildBrushPicker, segButton, showLoadError } from '../ui/controls.js?v=5';
+import { bindKeys } from '../ui/keys.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -173,8 +173,8 @@ function drawForward() {
     const xt = forwardNoise(state.fwdX0, state.fwdEps, abar);
     drawSignedImage($('fwd-x0'), state.fwdX0, 28, 28);
     drawSignedImage($('fwd-xt'), xt, 28, 28);
-    $('fwd-math').innerHTML = `<i>x<sub>t</sub></i> = √<i>ᾱ</i> <i>x</i>₀ + √(1 − <i>ᾱ</i>) <i>ε</i><br>`
-        + `= <b>${Math.sqrt(abar).toFixed(3)}</b> <i>x</i>₀ + <b>${Math.sqrt(1 - abar).toFixed(3)}</b> <i>ε</i>`;
+    $('fwd-math').innerHTML = `<i>x<sub>t</sub></i> = √<i>ᾱ</i> <i>x</i><sub>0</sub> + √(1 − <i>ᾱ</i>) <i>ε</i><br>`
+        + `= <b>${Math.sqrt(abar).toFixed(3)}</b> <i>x</i><sub>0</sub> + <b>${Math.sqrt(1 - abar).toFixed(3)}</b> <i>ε</i>`;
     drawSchedule();
 }
 
@@ -199,7 +199,7 @@ function drawSchedule() {
     ctx.lineTo(xAt(at), bottom);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = t.linkBlue;
+    ctx.strokeStyle = t.mark;
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let step = 0; step <= T; step++) ctx.lineTo(xAt(step), yAt(state.alphaBar[step]));
@@ -675,7 +675,7 @@ function drawLatentMap() {
         const mine = state.latentPoints.filter((p) => p[2] === d);
         if (!mine.length) continue;
         const middle = (k) => mine.map((p) => p[k]).sort((p, q) => p - q)[mine.length >> 1];
-        ctx.font = sans(22, 700);
+        ctx.font = mono(20, 700);
         ctx.strokeStyle = t.bg;
         ctx.lineWidth = 5;
         ctx.strokeText(String(d), xAt(middle(0)), yAt(middle(1)));
@@ -694,7 +694,7 @@ function drawLatentMap() {
         ctx.stroke();
         ctx.setLineDash([]);
     }
-    ctx.font = sans(15, 600);
+    ctx.font = mono(13, 700);
     for (const [name, z] of [['A', state.zA], ['B', state.zB]]) {
         if (!z) continue;
         ctx.fillStyle = t.ink;

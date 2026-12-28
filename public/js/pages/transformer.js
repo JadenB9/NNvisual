@@ -1,14 +1,14 @@
 import { fetchWeights } from '../engine/weights.js';
 import { Transformer } from '../engine/transformer.js';
 import { mulberry32 } from '../engine/rng.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=3';
-import { fit, keepDrawn, sans, serif } from '../ui/plot.js?v=3';
-import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=3';
-import { Bars } from '../ui/bars.js?v=3';
-import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=3';
-import { segButton, showLoadError } from '../ui/controls.js?v=3';
-import { parseLink, buildLink, copyLink } from '../ui/link.js?v=3';
-import { bindKeys } from '../ui/keys.js?v=3';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=5';
+import { fit, keepDrawn, mono } from '../ui/plot.js?v=5';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=5';
+import { Bars } from '../ui/bars.js?v=5';
+import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=5';
+import { segButton, showLoadError } from '../ui/controls.js?v=5';
+import { parseLink, buildLink, copyLink } from '../ui/link.js?v=5';
+import { bindKeys } from '../ui/keys.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const show = (ch) => (ch === '\n' ? '¶' : ch === ' ' ? '␣' : ch);
@@ -410,10 +410,10 @@ function renderAttn() {
         ctx.lineTo((i + 1) * cell, i * cell);
     }
     ctx.stroke();
-    ctx.strokeStyle = withAlpha(t.linkBlue, 0.8);
+    ctx.strokeStyle = withAlpha(t.mark, 0.8);
     ctx.strokeRect(0.5, state.selected * cell, (state.selected + 1) * cell, cell);
     if (state.pair) {
-        ctx.strokeStyle = t.linkBlue;
+        ctx.strokeStyle = t.mark;
         ctx.lineWidth = 2;
         ctx.strokeRect(state.pair[1] * cell, state.pair[0] * cell, cell, cell);
     }
@@ -434,7 +434,7 @@ function drawArcs() {
     const left = $('chips').offsetLeft;
     const centers = chips.map((el) => el.offsetLeft - left + el.offsetWidth / 2);
     const y = h - 3;
-    const blue = tokens().linkBlue;
+    const blue = tokens().mark;
 
     const entries = [];
     for (let j = 0; j <= src; j++) entries.push([j, probs[src * T + j]]);
@@ -629,20 +629,20 @@ function buildEmbMap() {
         const t = tokens();
 
         if (marked >= 0) {
-            ctx.strokeStyle = t.linkBlue;
+            ctx.strokeStyle = t.mark;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.arc(sx(state.pca[marked][0]), sy(state.pca[marked][1]), 13, 0, Math.PI * 2);
             ctx.stroke();
         }
 
-        ctx.font = serif(20);
+        ctx.font = mono(20);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         state.pca.forEach(([x, y], v) => {
             const ch = m.chars[v];
             ctx.fillStyle = v === hover || v === marked ? t.ink
-                : /[a-z]/.test(ch) ? t.linkBlue
+                : /[a-z]/.test(ch) ? t.lower
                 : /[A-Z]/.test(ch) ? t.ok
                 : /[0-9]/.test(ch) ? t.gold
                 : t.muted;
@@ -665,13 +665,13 @@ function buildEmbMap() {
                 ctx.fillText(text, x, h - 12);
                 x += ctx.measureText(text).width;
             };
-            write('Nearest to ', sans(14), t.muted);
-            write(show(m.chars[hover]), serif(19), t.textBright);
-            write(':', sans(14), t.muted);
+            write('Nearest to ', mono(12), t.muted);
+            write(show(m.chars[hover]), mono(19), t.textBright);
+            write(':', mono(12), t.muted);
             for (const [v, sim] of sims.slice(0, 5)) {
                 x += 9;
-                write(`${show(m.chars[v])} `, serif(19), t.textBright);
-                write(number(sim, 2), sans(14), t.muted);
+                write(`${show(m.chars[v])} `, mono(19), t.textBright);
+                write(number(sim, 2), mono(12), t.muted);
             }
         }
     };
@@ -777,7 +777,7 @@ function drawCos(a, b) {
         ctx.beginPath();
         ctx.arc(x, y, 4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = serif(24);
+        ctx.font = mono(24);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, x + Math.cos(angle) * 18, y - Math.sin(angle) * 18);
@@ -785,7 +785,7 @@ function drawCos(a, b) {
     const t = tokens();
     const base = (Math.PI - theta) / 2;
     arrow(base + theta, na, t.textBright, show(m.chars[a]));
-    arrow(base, nb, t.linkBlue, show(m.chars[b]));
+    arrow(base, nb, t.mark, show(m.chars[b]));
 
     // the true angle between them
     ctx.strokeStyle = t.faint;
@@ -794,7 +794,7 @@ function drawCos(a, b) {
     ctx.arc(cx, cy, 44, -(base + theta), -base);
     ctx.stroke();
     ctx.fillStyle = t.text;
-    ctx.font = serif(18);
+    ctx.font = mono(18);
     ctx.fillText(`${(theta * 180 / Math.PI).toFixed(0)}°`, cx, cy - 60);
 
     let dot = 0;

@@ -1,7 +1,7 @@
 // Line chart over epochs for the loss and accuracy histories. Series colors
 // are token names (see ui/theme.js) so the chart follows the theme.
-import { tokens } from './theme.js?v=3';
-import { fit, axes, keepDrawn, sans, ticks } from './plot.js?v=3';
+import { tokens } from './theme.js?v=5';
+import { fit, axes, keepDrawn, mono, ticks } from './plot.js?v=5';
 
 export class LineChart {
     constructor(canvas, series, { yMax = null, emptyMax = 1, format = (v) => v.toFixed(2) } = {}) {
@@ -63,7 +63,7 @@ export class LineChart {
         if (n < 1) {
             ctx.fillStyle = t.muted;
             ctx.textAlign = 'center';
-            ctx.font = sans(14);
+            ctx.font = mono(12);
             ctx.fillText('Press Train to start the curve', (left + right) / 2, top + (bottom - top) * 0.38);
             return;
         }
@@ -95,7 +95,7 @@ export class LineChart {
         rows.forEach((s, i) => {
             const y = this.yMax === 1 ? bottom - 14 - (rows.length - 1 - i) * 20 : top + 15 + i * 20;
             const text = `${s.label} ${this.format(s.data[s.data.length - 1])}`;
-            ctx.font = sans(14, 600);
+            ctx.font = mono(12, 700);
             ctx.textAlign = 'right';
             ctx.fillStyle = t[s.color];
             ctx.fillText(text, right - 10, y + 1);

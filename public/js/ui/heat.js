@@ -1,7 +1,7 @@
 // Small heatmap renderers. Grayscale maps [0,max] onto bg->ink; signed maps
 // [-max,max] onto err->bg->ok (the site's red/green). The colors are the page's
 // theme tokens, read at draw time.
-import { tokens, hexToRgb } from './theme.js?v=3';
+import { tokens, hexToRgb } from './theme.js?v=5';
 
 let scratch = null;
 
