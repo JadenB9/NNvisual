@@ -1,13 +1,16 @@
+# Small and medium version steps once a week, in one pull request. New releases wait a week
+# first, so a bad or hijacked one is usually pulled before it gets here.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    labels: [dependencies]
-
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    labels: [dependencies]
+    cooldown:
+      default-days: 7
+    groups:
+      all:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
