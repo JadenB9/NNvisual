@@ -3,15 +3,15 @@ import { fetchDataset } from '../engine/mnist.js';
 import { MLP } from '../engine/mlp.js';
 import { makeSchedule, forwardNoise, tEmbed, createSampler } from '../engine/diffusion.js';
 import { mulberry32, fillGaussian } from '../engine/rng.js';
-import { drawSignedImage, drawHeat, repaintHeatmaps, forgetHeat } from '../ui/heat.js?v=5';
-import { tokens, withAlpha, classColors, onThemeChange } from '../ui/theme.js?v=5';
-import { DrawBox } from '../ui/drawbox.js?v=5';
-import { fillDigits } from '../ui/inputpanel.js?v=5';
-import { buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=5';
-import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=5';
-import { createImageSampler } from './diffusion-i2i.js?v=5';
-import { aDigit, buildBrushPicker, segButton, showLoadError } from '../ui/controls.js?v=5';
-import { bindKeys } from '../ui/keys.js?v=5';
+import { drawSignedImage, drawHeat, repaintHeatmaps, forgetHeat } from '../ui/heat.js?v=6';
+import { tokens, withAlpha, classColors, onThemeChange } from '../ui/theme.js?v=6';
+import { DrawBox } from '../ui/drawbox.js?v=6';
+import { fillDigits } from '../ui/inputpanel.js?v=6';
+import { buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=6';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=6';
+import { createImageSampler } from './diffusion-i2i.js?v=6';
+import { aDigit, buildBrushPicker, segButton, showLoadError } from '../ui/controls.js?v=6';
+import { bindKeys } from '../ui/keys.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 

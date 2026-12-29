@@ -1,13 +1,13 @@
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
 import { ConvNet, conv2dForward } from '../engine/conv.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=5';
-import { tokens, onThemeChange } from '../ui/theme.js?v=5';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=5';
-import { bindKeys } from '../ui/keys.js?v=5';
-import { Bars } from '../ui/bars.js?v=5';
-import { initInputPanel } from '../ui/inputpanel.js?v=5';
-import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=5';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=6';
+import { tokens, onThemeChange } from '../ui/theme.js?v=6';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=6';
+import { bindKeys } from '../ui/keys.js?v=6';
+import { Bars } from '../ui/bars.js?v=6';
+import { initInputPanel } from '../ui/inputpanel.js?v=6';
+import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 

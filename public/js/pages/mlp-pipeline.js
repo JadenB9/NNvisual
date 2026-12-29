@@ -1,6 +1,6 @@
-import { drawHeat } from '../ui/heat.js?v=5';
-import { tokens, withAlpha } from '../ui/theme.js?v=5';
-import { keepDrawn, mono } from '../ui/plot.js?v=5';
+import { drawHeat } from '../ui/heat.js?v=6';
+import { tokens, withAlpha } from '../ui/theme.js?v=6';
+import { keepDrawn, mono } from '../ui/plot.js?v=6';
 
 // Renders the whole forward pass: input grid -> unrolled 784 strip -> layer
 // columns -> output digits. Everything drawn is read straight off the last
