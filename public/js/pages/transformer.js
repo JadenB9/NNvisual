@@ -1,14 +1,14 @@
 import { fetchWeights } from '../engine/weights.js';
 import { Transformer } from '../engine/transformer.js';
 import { mulberry32 } from '../engine/rng.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=6';
-import { fit, keepDrawn, mono } from '../ui/plot.js?v=6';
-import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=6';
-import { Bars } from '../ui/bars.js?v=6';
-import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=6';
-import { segButton, showLoadError } from '../ui/controls.js?v=6';
-import { parseLink, buildLink, copyLink } from '../ui/link.js?v=6';
-import { bindKeys } from '../ui/keys.js?v=6';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=7';
+import { fit, keepDrawn, mono } from '../ui/plot.js?v=7';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=7';
+import { Bars } from '../ui/bars.js?v=7';
+import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=7';
+import { segButton, showLoadError } from '../ui/controls.js?v=7';
+import { parseLink, buildLink, copyLink } from '../ui/link.js?v=7';
+import { bindKeys } from '../ui/keys.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const show = (ch) => (ch === '\n' ? '¶' : ch === ' ' ? '␣' : ch);

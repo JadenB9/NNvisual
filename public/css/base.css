@@ -15,23 +15,23 @@
 
 :root {
     color-scheme: dark;
-    --page: #0a0a0a;
-    --bg: #000000;              /* inside a plot */
-    --surface: #121212;
-    --surface-2: #1c1c1c;
-    --border: #262626;
-    --border-strong: #454545;   /* control outlines and plot frames */
-    --text: #cfcfcf;
-    --text-bright: #fafafa;
-    --muted: #949494;
-    --faint: #8a8a8a;
+    --page: #181a1b;
+    --bg: #121415;              /* inside a plot */
+    --surface: #1d2021;
+    --surface-2: #25292a;
+    --border: #363b3d;
+    --border-strong: #575e61;   /* control outlines and plot frames */
+    --text: #cac5be;
+    --text-bright: #e8e5e1;
+    --muted: #a9a297;
+    --faint: #a09a90;
     --ok: #5fbf6a;              /* positive weights */
     --err: #f0705f;             /* negative weights */
     --ink: #f2f2f2;             /* what a pixel of value 1 is drawn with */
     --mark: #ffffff;            /* the thing picked, in a drawing */
     --lower: #8fb8dc;           /* kinds of character on the map */
     --gold: #d6b25c;
-    --overlay: rgba(10, 10, 10, 0.94);
+    --overlay: rgba(24, 26, 27, 0.94);
 
     --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
     --sans: "Plex Sans", "Segoe UI", system-ui, sans-serif;
@@ -58,6 +58,14 @@
     --lower: #1c5d99;
     --gold: #7d5e00;
     --overlay: rgba(255, 255, 255, 0.94);
+}
+/* the third choice of the switch: black instead of gray */
+@media screen {
+    :root[data-shade="black"]:not([data-theme="light"]) {
+        --page: #0a0a0a; --bg: #000000; --surface: #121212; --surface-2: #1c1c1c; --border: #262626;
+        --border-strong: #454545; --text: #cfcfcf; --text-bright: #fafafa; --muted: #949494;
+        --faint: #8a8a8a; --overlay: rgba(10, 10, 10, 0.94);
+    }
 }
 
 * { box-sizing: border-box; }

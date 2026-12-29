@@ -14,7 +14,7 @@ export function currentTheme() {
 
 // { bg: '#0e1011', borderStrong: '#333a40', ... } for the theme showing now
 export function tokens() {
-    const theme = currentTheme();
+    const theme = currentTheme() + (document.documentElement.getAttribute('data-shade') || '');
     if (cache && cacheFor === theme) return cache;
     const style = getComputedStyle(document.documentElement);
     cache = {};
