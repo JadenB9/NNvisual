@@ -1,6 +1,6 @@
 // What the plots share: sharp canvases that follow their CSS size, the font,
 // axes with round-number ticks, and pixel numbers around an image.
-import { tokens } from './theme.js?v=7';
+import { tokens } from './theme.js?v=8';
 
 const MONO = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
 
@@ -12,7 +12,7 @@ export function fit(canvas) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return null;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (canvas.width !== bw) canvas.width = bw;

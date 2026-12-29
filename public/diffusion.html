@@ -9,11 +9,11 @@
 <title>NNvisual: image generation</title>
 <meta name="description" content="Watch a small diffusion model grow handwritten digits out of noise step by step, start it from your own drawing, or explore the two-number latent space of an autoencoder.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
-<script src="./js/theme-boot.js?v=7"></script>
-<link rel="stylesheet" href="./css/icons.css?v=7">
-<link rel="stylesheet" href="./css/base.css?v=7">
-<link rel="stylesheet" href="./css/demo.css?v=7">
-<link rel="stylesheet" href="./css/diffusion.css?v=7">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/icons.css?v=8">
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/demo.css?v=8">
+<link rel="stylesheet" href="./css/diffusion.css?v=8">
 <!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
 <link rel="preload" href="./data/weights/diffusion-ref.bin" as="fetch" crossorigin>
 <link rel="preload" href="./data/weights/ae-ref.bin" as="fetch" crossorigin>
@@ -25,15 +25,15 @@
 <link rel="modulepreload" href="./js/engine/rng.js">
 <link rel="modulepreload" href="./js/engine/tensor.js">
 <link rel="modulepreload" href="./js/engine/weights.js">
-<link rel="modulepreload" href="./js/pages/diffusion-i2i.js?v=7">
-<link rel="modulepreload" href="./js/ui/controls.js?v=7">
-<link rel="modulepreload" href="./js/ui/drawbox.js?v=7">
-<link rel="modulepreload" href="./js/ui/heat.js?v=7">
-<link rel="modulepreload" href="./js/ui/keys.js?v=7">
-<link rel="modulepreload" href="./js/ui/theme.js?v=7">
-<link rel="modulepreload" href="./js/ui/plot.js?v=7">
-<link rel="modulepreload" href="./js/ui/inputpanel.js?v=7">
-<link rel="modulepreload" href="./js/ui/link.js?v=7">
+<link rel="modulepreload" href="./js/pages/diffusion-i2i.js?v=8">
+<link rel="modulepreload" href="./js/ui/controls.js?v=8">
+<link rel="modulepreload" href="./js/ui/drawbox.js?v=8">
+<link rel="modulepreload" href="./js/ui/heat.js?v=8">
+<link rel="modulepreload" href="./js/ui/keys.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
+<link rel="modulepreload" href="./js/ui/inputpanel.js?v=8">
+<link rel="modulepreload" href="./js/ui/link.js?v=8">
 </head>
 <body>
 
@@ -121,7 +121,7 @@
                     <figure><canvas id="rev-eps" class="pix plot" width="168" height="168" role="img" aria-label="The noise implied by that guess"></canvas><figcaption><i>ε̂</i>, the rest, which it takes for noise</figcaption></figure>
                 </div>
                 <div class="film" id="film" tabindex="0" role="group" aria-label="The steps so far. Use the arrow keys to go through them."></div>
-                <p class="note">Every small image is one step. Point at one to go back to it. Late in a run <i>ε̂</i> starts to look like the digit’s outline, because only the edges are still in doubt.</p>
+                <p class="note">Every small image is one step. <span class="by-mouse">Point at</span><span class="by-touch">Tap</span> one to go back to it. Late in a run <i>ε̂</i> starts to look like the digit’s outline, because only the edges are still in doubt.</p>
 
                 <div class="grid-wrap" id="grid-wrap" hidden>
                     <div class="grid-out" id="grid"></div>
@@ -174,7 +174,7 @@
             <section class="panel">
                 <h2>The latent plane</h2>
                 <canvas id="lat-map" tabindex="0" role="img" aria-label="The latent plane. Drag, or use the arrow keys, to move the decoded point."></canvas>
-                <p class="note">Each dot is one of 1,000 test digits, encoded when the page loaded and colored by what it is. Drag anywhere, or use the arrow keys, and the decoder draws the digit that lives at the ring. Your own drawing moves the ring too.</p>
+                <p class="note">Each dot is one of 1,000 test digits, encoded when the page loaded and colored by what it is. Drag anywhere<span class="by-mouse">, or use the arrow keys,</span> and the decoder draws the digit that lives at the ring. Your own drawing moves the ring too.</p>
             </section>
 
             <section class="panel">
@@ -199,6 +199,6 @@
     <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/diffusion.js?v=7"></script>
+<script type="module" src="./js/pages/diffusion.js?v=8"></script>
 </body>
 </html>

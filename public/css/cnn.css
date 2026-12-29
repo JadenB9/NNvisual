@@ -30,7 +30,7 @@
 /* a kernel is drawn small, above the left edge of the map it makes */
 .k-row canvas { width: 62%; }
 .m-row canvas { cursor: pointer; }
-.m-row canvas:hover { border-color: var(--mark); }
+@media (hover: hover) { .m-row canvas:hover { border-color: var(--mark); } }
 .m-row canvas.is-open { outline: 2px solid var(--mark); outline-offset: 0; }
 
 .flat-strip { width: 100%; height: 14px; margin-top: 10px; border: 1px solid var(--border-strong); }
@@ -116,16 +116,26 @@
     .scan-grid { gap: 14px; }
     .scan-controls { grid-template-columns: minmax(0, 1fr); }
     .k-pick { justify-content: space-between; gap: 4px; }
-    .k-pick canvas { width: 40px; height: 40px; }
     .play-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .fm-inspector { flex-wrap: wrap; }
 }
 
 @media (pointer: coarse) {
-    .scan-controls .field input { height: 40px; }
-    .k-pick canvas { width: 40px; height: 40px; }
+    .scan-controls .field input { height: 44px; }
+    .k-pick { display: grid; grid-template-columns: repeat(8, 44px); gap: 6px 1px; justify-content: start; }
+    .k-pick canvas { width: 44px; height: 44px; }
+    .k-pick canvas.is-active { outline-offset: -2px; }
+    #insp-map { touch-action: none; }
+    .insp-field { width: 86px; margin: 0; }
+    .insp-field canvas { width: 86px; height: 86px; }
 }
-
-@media (max-width: 380px) {
-    .k-pick { gap: 1px; }
+/* eight maps next to each other take all the width a phone has */
+@media (pointer: coarse) and (max-width: 760px) {
+    .k-row, .m-row { gap: 1px; }
+    .fm-inspector { gap: 16px; }
+    .insp-field { flex: 1; }
+}
+@media (pointer: coarse) and (max-width: 389px) {
+    .k-pick { grid-template-columns: repeat(4, 44px); gap: 6px; }
+    #insp-map { width: 180px; height: 180px; }
 }

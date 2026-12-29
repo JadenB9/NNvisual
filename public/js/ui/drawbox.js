@@ -1,6 +1,6 @@
 // 28x28 drawing surface with a soft MNIST-style brush. The value is a
 // Float32Array in [0,1]; every stroke fires onchange (per animation frame).
-import { tokens, hexToRgb, withAlpha } from './theme.js?v=7';
+import { tokens, hexToRgb, withAlpha } from './theme.js?v=8';
 import { preprocessDrawing } from '../engine/mnist.js';
 
 export class DrawBox {
@@ -14,12 +14,15 @@ export class DrawBox {
         this.source = 'drawn';
         this.undoStack = [];
         this.drawing = false;
+        this.finger = null;     // the pointer that draws: a second finger must not pull a line across
         this.last = null;
         this.pendingNotify = false;
 
         canvas.style.touchAction = 'none';
         canvas.addEventListener('pointerdown', (e) => {
             e.preventDefault();
+            if (this.drawing) return;
+            this.finger = e.pointerId;
             try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
             this.remember();
             if (this.source === 'example') this.value.fill(0);
@@ -30,13 +33,17 @@ export class DrawBox {
             this.notify();
         });
         canvas.addEventListener('pointermove', (e) => {
-            if (!this.drawing) return;
+            if (!this.drawing || e.pointerId !== this.finger) return;
             const cur = this.toCell(e);
             this.line(this.last, cur, e.pointerType === 'pen' ? e.pressure + 0.4 : 1);
             this.last = cur;
             this.notify();
         });
-        const stop = () => { this.drawing = false; this.last = null; };
+        const stop = (e) => {
+            if (e.pointerId !== this.finger) return;
+            this.drawing = false;
+            this.last = null;
+        };
         canvas.addEventListener('pointerup', stop);
         canvas.addEventListener('pointercancel', stop);
 

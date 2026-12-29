@@ -68,7 +68,7 @@
     cursor: pointer;
 }
 
-.lc-btn:hover { background: var(--surface-2); }
+@media (hover: hover) { .lc-btn:hover { background: var(--surface-2); } }
 .lc-btn:disabled { color: var(--faint); border-color: var(--border); cursor: default; }
 
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -114,7 +114,8 @@
 .g-label { font-weight: 700; font-size: 18px; line-height: 2; color: var(--text-bright); }
 .g-thumbs { display: flex; flex-wrap: wrap; gap: 5px; }
 .g-thumbs canvas { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
-.g-thumbs canvas:hover, .g-thumbs canvas:focus-visible { border-color: var(--err); outline-color: var(--err); }
+.g-thumbs canvas:focus-visible { border-color: var(--err); outline-color: var(--err); }
+@media (hover: hover) { .g-thumbs canvas:hover { border-color: var(--err); outline-color: var(--err); } }
 
 @media (max-width: 1100px) {
     .run { grid-template-columns: 250px minmax(0, 1fr); }
@@ -138,5 +139,9 @@
 }
 
 @media (pointer: coarse) {
-    .lc-btn { width: 42px; height: 42px; }
+    .lc-btn { width: 44px; height: 44px; }
+    .layer-chip { gap: 6px; }
+    .data-io { font-size: 16px; }
+    .g-thumbs canvas { width: 44px; height: 44px; }
+    #pipeline { touch-action: pan-y pinch-zoom; }
 }

@@ -9,11 +9,11 @@
 <title>NNvisual: language models</title>
 <meta name="description" content="A small transformer trained on Shakespeare writes in your browser, one character at a time. See where its attention heads look and how each character is picked.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
-<script src="./js/theme-boot.js?v=7"></script>
-<link rel="stylesheet" href="./css/icons.css?v=7">
-<link rel="stylesheet" href="./css/base.css?v=7">
-<link rel="stylesheet" href="./css/demo.css?v=7">
-<link rel="stylesheet" href="./css/transformer.css?v=7">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/icons.css?v=8">
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/demo.css?v=8">
+<link rel="stylesheet" href="./css/transformer.css?v=8">
 <!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
 <link rel="preload" href="./data/weights/transformer-ref.bin" as="fetch" crossorigin>
 <link rel="modulepreload" href="./js/engine/f16.js">
@@ -21,14 +21,14 @@
 <link rel="modulepreload" href="./js/engine/tensor.js">
 <link rel="modulepreload" href="./js/engine/transformer.js">
 <link rel="modulepreload" href="./js/engine/weights.js">
-<link rel="modulepreload" href="./js/pages/sampling.js?v=7">
-<link rel="modulepreload" href="./js/ui/bars.js?v=7">
-<link rel="modulepreload" href="./js/ui/controls.js?v=7">
-<link rel="modulepreload" href="./js/ui/heat.js?v=7">
-<link rel="modulepreload" href="./js/ui/keys.js?v=7">
-<link rel="modulepreload" href="./js/ui/link.js?v=7">
-<link rel="modulepreload" href="./js/ui/theme.js?v=7">
-<link rel="modulepreload" href="./js/ui/plot.js?v=7">
+<link rel="modulepreload" href="./js/pages/sampling.js?v=8">
+<link rel="modulepreload" href="./js/ui/bars.js?v=8">
+<link rel="modulepreload" href="./js/ui/controls.js?v=8">
+<link rel="modulepreload" href="./js/ui/heat.js?v=8">
+<link rel="modulepreload" href="./js/ui/keys.js?v=8">
+<link rel="modulepreload" href="./js/ui/link.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
 </head>
 <body>
 
@@ -72,7 +72,7 @@
                 </select>
             </label>
             <label class="field"><span class="field-k">Text</span>
-                <input type="text" id="prompt" value="ROMEO:" maxlength="64" spellcheck="false" autocomplete="off">
+                <input type="text" id="prompt" value="ROMEO:" maxlength="64" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done">
             </label>
             <p class="note" id="prompt-note" aria-live="polite"></p>
 
@@ -137,7 +137,7 @@
                 <canvas id="arcs" role="img" aria-label="Arcs from the selected character to the ones it attends to"></canvas>
                 <div class="chips" id="chips"></div>
             </div>
-            <p class="note">The arcs run from the selected character to what it attends to in the selected head. Click another character to see things from there. ␣ is a space and ¶ a new line.</p>
+            <p class="note">The arcs run from the selected character to what it attends to in the selected head. <span class="by-mouse">Click</span><span class="by-touch">Tap</span> another character to see things from there. ␣ is a space and ¶ a new line.</p>
 
             <div class="attn-grid">
                 <div>
@@ -162,7 +162,7 @@
     <section class="section space">
         <div>
             <h2>What it learned about characters</h2>
-            <p class="note">The 64 numbers of all 65 characters, flattened onto a page with PCA. Characters the model treats alike end up near each other: <span class="c-lower">lowercase</span>, <span class="c-upper">capitals</span>, <span class="c-digit">digits</span> and punctuation. Point at one for its nearest neighbors. The ring marks the character selected above.</p>
+            <p class="note">The 64 numbers of all 65 characters, flattened onto a page with PCA. Characters the model treats alike end up near each other: <span class="c-lower">lowercase</span>, <span class="c-upper">capitals</span>, <span class="c-digit">digits</span> and punctuation. <span class="by-mouse">Point at</span><span class="by-touch">Tap</span> one for its nearest neighbors. The ring marks the character selected above.</p>
             <canvas id="emb-map" class="plot" role="img" aria-label="Map of the 65 characters, similar ones close together"></canvas>
         </div>
         <div>
@@ -182,6 +182,6 @@
     <p><a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/transformer.js?v=7"></script>
+<script type="module" src="./js/pages/transformer.js?v=8"></script>
 </body>
 </html>

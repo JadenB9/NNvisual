@@ -1,14 +1,14 @@
 import { fetchWeights } from '../engine/weights.js';
 import { Transformer } from '../engine/transformer.js';
 import { mulberry32 } from '../engine/rng.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=7';
-import { fit, keepDrawn, mono } from '../ui/plot.js?v=7';
-import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=7';
-import { Bars } from '../ui/bars.js?v=7';
-import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=7';
-import { segButton, showLoadError } from '../ui/controls.js?v=7';
-import { parseLink, buildLink, copyLink } from '../ui/link.js?v=7';
-import { bindKeys } from '../ui/keys.js?v=7';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=8';
+import { fit, keepDrawn, mono } from '../ui/plot.js?v=8';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=8';
+import { Bars } from '../ui/bars.js?v=8';
+import { nucleus, argmax, rankOf, keptCount } from './sampling.js?v=8';
+import { CLICK, touch, segButton, showLoadError } from '../ui/controls.js?v=8';
+import { parseLink, buildLink, copyLink } from '../ui/link.js?v=8';
+import { bindKeys } from '../ui/keys.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const show = (ch) => (ch === '\n' ? '¶' : ch === ' ' ? '␣' : ch);
@@ -461,15 +461,19 @@ function drawArcs() {
     ctx.globalAlpha = 1;
 }
 
-$('attn-matrix').addEventListener('pointerdown', (e) => {
+// a finger picks when it taps or slides sideways, not when it lands to scroll the page
+$('attn-matrix').addEventListener(touch ? 'click' : 'pointerdown', pickCell);
+if (touch) $('attn-matrix').addEventListener('pointermove', pickCell);
+function pickCell(e) {
     if (!state.fwd) return;
     const T = state.fwd.T;
     const r = e.currentTarget.getBoundingClientRect();
     const col = Math.floor(((e.clientX - r.left) / r.width) * T);
     const row = Math.floor(((e.clientY - r.top) / r.height) * T);
-    if (col > row) return; // causal mask: the future is not an option
+    if (row < 0 || col < 0 || row >= T || col > row) return; // causal mask: the future is not an option
+    if (e.type === 'pointermove' && state.pair && state.pair[0] === row && state.pair[1] === col) return;
     pickPair(row, col);
-});
+}
 
 // arrow keys walk the cells of the triangle, never into the masked future
 $('attn-matrix').addEventListener('keydown', (e) => {
@@ -497,7 +501,7 @@ function pickPair(row, col) {
 function renderPair() {
     const box = $('pair-arith');
     if (!state.pair || !state.fwd) {
-        box.textContent = 'Click a cell of the matrix to see how its share comes about.';
+        box.textContent = `${CLICK} a cell of the matrix to see how its share comes about.`;
         return;
     }
     const [row, col] = state.pair;
@@ -624,7 +628,7 @@ function buildEmbMap() {
     const draw = () => {
         const c = fit(canvas);
         if (!c) return;
-        const { ctx, h } = c;
+        const { ctx, w, h } = c;
         const { sx, sy } = project();
         const t = tokens();
 
@@ -669,6 +673,7 @@ function buildEmbMap() {
             write(show(m.chars[hover]), mono(19), t.textBright);
             write(':', mono(12), t.muted);
             for (const [v, sim] of sims.slice(0, 5)) {
+                if (x + 58 > w) break; // a phone has room for three or four
                 x += 9;
                 write(`${show(m.chars[v])} `, mono(19), t.textBright);
                 write(number(sim, 2), mono(12), t.muted);
@@ -699,7 +704,8 @@ function buildEmbMap() {
     };
     canvas.addEventListener('pointermove', onPoint);
     canvas.addEventListener('pointerdown', onPoint);
-    canvas.addEventListener('pointerleave', () => { hover = -1; draw(); });
+    // a finger lifts right after it lands: its neighbors stay until the next tap
+    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { hover = -1; draw(); } });
     keepDrawn(canvas, draw);
     redrawEmb = draw;
 }
@@ -829,6 +835,7 @@ $('prompt').addEventListener('change', () => {
     syncPreset();
     resetText();
 });
+if (touch) $('prompt').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 $('temp').addEventListener('input', (e) => {
     state.temperature = parseFloat(e.target.value);
     $('temp-out').textContent = state.temperature.toFixed(1);

@@ -1,18 +1,18 @@
 import { mulberry32, shuffle } from '../engine/rng.js';
-import { fillDigits } from '../ui/inputpanel.js?v=7';
-import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=7';
+import { fillDigits } from '../ui/inputpanel.js?v=8';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=8';
 import { MLP } from '../engine/mlp.js';
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
-import { DrawBox } from '../ui/drawbox.js?v=7';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=7';
-import { tokens, onThemeChange } from '../ui/theme.js?v=7';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=7';
-import { bindKeys } from '../ui/keys.js?v=7';
-import { Bars } from '../ui/bars.js?v=7';
-import { LineChart } from '../ui/charts.js?v=7';
-import { Pipeline } from './mlp-pipeline.js?v=7';
-import { aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=7';
+import { DrawBox } from '../ui/drawbox.js?v=8';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=8';
+import { tokens, onThemeChange } from '../ui/theme.js?v=8';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=8';
+import { bindKeys } from '../ui/keys.js?v=8';
+import { Bars } from '../ui/bars.js?v=8';
+import { LineChart } from '../ui/charts.js?v=8';
+import { Pipeline } from './mlp-pipeline.js?v=8';
+import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -76,19 +76,17 @@ function updateAddButton() {
     const fill = $('load-fill');
     const text = $('load-text');
     try {
-        const seen = [0, 0, 0];
+        const seen = [0, 0];
         const track = (i) => (got, total) => {
             seen[i] = total ? got / total : 0;
-            const pct = Math.round(((seen[0] + seen[1] + seen[2]) / 3) * 100);
+            const pct = Math.round(((seen[0] + seen[1]) / 2) * 100);
             fill.style.width = `${pct}%`;
             text.textContent = `Loading digits and weights, ${pct}%`;
         };
-        const [train, test, ref] = await Promise.all([
-            fetchDataset('./data/mnist-train.bin', track(0)),
-            fetchDataset('./data/mnist-test.bin', track(1)),
-            fetchWeights('./data/weights/mlp-ref.bin', track(2)),
+        const [test, ref] = await Promise.all([
+            fetchDataset('./data/mnist-test.bin', track(0)),
+            fetchWeights('./data/weights/mlp-ref.bin', track(1)),
         ]);
-        state.train = train;
         state.test = test;
         state.ref = ref;
     } catch (err) {
@@ -111,7 +109,19 @@ function updateAddButton() {
     draw.showExample(state.test.image(EXAMPLE));
     updateStatus();
     requestAnimationFrame(frame);
+    loadTraining().catch(() => { /* pressing Train tries again and says so */ });
 })();
+
+// The digits to train on are most of the download, and drawing one doesn't need
+// them: they come in after the page works.
+let training = null;
+function loadTraining() {
+    training ||= fetchDataset('./data/mnist-train.bin').then(
+        (set) => { state.train = set; },
+        (err) => { training = null; throw err; },
+    );
+    return training;
+}
 
 function buildRefNet() {
     const sizes = state.ref.meta.sizes;
@@ -227,10 +237,10 @@ function fillSamples() {
 
 // ---------- training data assembly ----------
 function trainingSet() {
-    if (state.source === 'mnist') return { kind: 'mnist', count: state.train.count };
+    if (state.source === 'mnist') return { kind: 'mnist', count: state.train ? state.train.count : 0 };
     const user = state.userData;
     if (state.source === 'user') return { kind: 'user', count: user.length };
-    return { kind: 'both', count: state.train.count + user.length };
+    return { kind: 'both', count: state.train ? state.train.count + user.length : 0 };
 }
 
 function fillTrainBatch(x, y, batchSize) {
@@ -303,7 +313,7 @@ function endOfEpoch() {
 
 // one minibatch of SGD, then the backward pass that produced it, replayed
 function stepBatch() {
-    if (noDigits()) return;
+    if (noDigits(stepBatch)) return;
     setPlaying(false);
     const n = fillTrainBatch(batchX, batchY, state.batch);
     if (n === 0) return;
@@ -320,8 +330,27 @@ function stepBatch() {
     $('train-note').textContent = `One batch of ${n}, loss ${lastLoss.toFixed(3)}. Its gradients are sweeping back through the diagram.`;
 }
 
-// training on your own digits needs at least one of them
-function noDigits() {
+// training on your own digits needs at least one of them, and MNIST has to be here;
+// then does what was pressed once it is
+let waiting = null;
+function noDigits(then) {
+    if (!state.train && state.source !== 'user') {
+        const first = !waiting;
+        waiting = then;
+        $('train-note').textContent = 'The training digits are still loading. This starts once they are here.';
+        if (first) {
+            loadTraining().then(() => {
+                const go = waiting;
+                waiting = null;
+                $('train-note').textContent = '';
+                go();
+            }, (err) => {
+                waiting = null;
+                $('train-note').textContent = `The training digits could not be loaded (${err.message}). Press the button to try again.`;
+            });
+        }
+        return true;
+    }
     if (trainingSet().count > 0) return false;
     $('train-note').textContent = 'You have no digits yet. Draw some under “Teach it your handwriting” first.';
     return true;
@@ -370,7 +399,7 @@ function userAccuracy() {
 }
 
 function setPlaying(on, oneEpoch = false) {
-    if (on && noDigits()) return;
+    if (on && noDigits(() => setPlaying(on, oneEpoch))) return;
     state.stopAtEpochEnd = on && oneEpoch;
     // the pretrained net was trained with Adam on a decaying schedule; plain
     // SGD at a big step can knock it out of its valley, which looks like a bug
@@ -675,7 +704,7 @@ function renderGallery() {
     if (!state.userData.length) {
         const p = document.createElement('p');
         p.className = 'note';
-        p.textContent = 'Your digits appear here once you add them. Click one to delete it.';
+        p.textContent = `Your digits appear here once you add them. ${CLICK} one to delete it.`;
         box.append(p);
     }
 }

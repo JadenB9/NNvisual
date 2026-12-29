@@ -1,13 +1,13 @@
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
 import { ConvNet, conv2dForward } from '../engine/conv.js';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=7';
-import { tokens, onThemeChange } from '../ui/theme.js?v=7';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=7';
-import { bindKeys } from '../ui/keys.js?v=7';
-import { Bars } from '../ui/bars.js?v=7';
-import { initInputPanel } from '../ui/inputpanel.js?v=7';
-import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=7';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=8';
+import { tokens, onThemeChange } from '../ui/theme.js?v=8';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=8';
+import { bindKeys } from '../ui/keys.js?v=8';
+import { Bars } from '../ui/bars.js?v=8';
+import { initInputPanel } from '../ui/inputpanel.js?v=8';
+import { touch, buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -232,28 +232,40 @@ function runForward() {
 }
 
 // ---------- receptive field hover ----------
+const FIELD = {
+    maps1: { grid: 26, rect: (x, y) => [x, y, 3, 3] },
+    pool1: { grid: 13, rect: (x, y) => [x * 2, y * 2, 4, 4] },
+    maps2: { grid: 11, rect: (x, y) => [x * 2, y * 2, 8, 8] },
+    pool2: { grid: 5, rect: (x, y) => [x * 4, y * 4, 10, 10] },
+};
+
+function fieldAt(stage, c, e) {
+    const { grid, rect } = FIELD[stage];
+    const r = c.getBoundingClientRect();
+    const x = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * grid)));
+    const y = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * grid)));
+    return rect(x, y);
+}
+
 function wireReceptiveHover() {
-    const spec = [
-        { list: mapCanvases.maps1, grid: 26, rect: (x, y) => [x, y, 3, 3] },
-        { list: mapCanvases.pool1, grid: 13, rect: (x, y) => [x * 2, y * 2, 4, 4] },
-        { list: mapCanvases.maps2, grid: 11, rect: (x, y) => [x * 2, y * 2, 8, 8] },
-        { list: mapCanvases.pool2, grid: 5, rect: (x, y) => [x * 4, y * 4, 10, 10] },
-    ];
-    for (const { list, grid, rect } of spec) {
-        for (const c of list) {
-            c.addEventListener('pointermove', (e) => {
-                const r = c.getBoundingClientRect();
-                const x = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * grid)));
-                const y = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * grid)));
-                drawPreviewWithField(rect(x, y));
-            });
-            c.addEventListener('pointerleave', () => drawPreviewWithField(null));
+    if (touch) {
+        // a finger covers a map this small, and the digit is a screen away: it slides
+        // over the enlarged map instead, with the digit next to it
+        const map = $('insp-map');
+        const show = (e) => { if (state.inspect) drawField($('insp-field'), fieldAt(state.inspect.stage, map, e)); };
+        map.addEventListener('pointerdown', show);
+        map.addEventListener('pointermove', show);
+        return;
+    }
+    for (const stage of Object.keys(FIELD)) {
+        for (const c of mapCanvases[stage]) {
+            c.addEventListener('pointermove', (e) => drawField($('preview'), fieldAt(stage, c, e)));
+            c.addEventListener('pointerleave', () => drawField($('preview'), null));
         }
     }
 }
 
-function drawPreviewWithField(rect) {
-    const canvas = $('preview');
+function drawField(canvas, rect) {
     drawHeat(canvas, state.input, 28, 28, { max: 1 });
     if (!rect) return;
     const ctx = canvas.getContext('2d');
@@ -299,6 +311,7 @@ function drawInspector() {
     canvas.height = grid;
     drawHeat(canvas, data, grid, grid, { signed: state.preRelu && isConv, max: rowScale(pick.stage) });
 
+    if (touch) drawField($('insp-field'), null);
     $('insp-cap').textContent = `${info.name}, map ${pick.idx + 1} of ${info.count}`;
 
     const wrap = $('insp-kernel-wrap');
@@ -483,8 +496,17 @@ function buildKernelEditor() {
     box.textContent = '';
     for (let i = 0; i < 9; i++) {
         const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.inputMode = 'decimal';
+        if (touch) {
+            // the decimal pad of an iPhone has no minus sign, the keyboard for a number field does
+            inp.type = 'number';
+            inp.step = 'any';
+            inp.enterKeyHint = 'done';
+            inp.addEventListener('focus', () => inp.select());
+            inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+        } else {
+            inp.type = 'text';
+            inp.inputMode = 'decimal';
+        }
         inp.setAttribute('aria-label', `Weight in row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}`);
         inp.value = String(state.playKernel[i]);
         inp.addEventListener('change', () => {

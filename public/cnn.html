@@ -9,11 +9,11 @@
 <title>NNvisual: image detection</title>
 <meta name="description" content="Watch a convolutional network read a digit you draw: its kernels, feature maps and pooling at every layer, one kernel in slow motion, and a kernel of your own.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
-<script src="./js/theme-boot.js?v=7"></script>
-<link rel="stylesheet" href="./css/icons.css?v=7">
-<link rel="stylesheet" href="./css/base.css?v=7">
-<link rel="stylesheet" href="./css/demo.css?v=7">
-<link rel="stylesheet" href="./css/cnn.css?v=7">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/icons.css?v=8">
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/demo.css?v=8">
+<link rel="stylesheet" href="./css/cnn.css?v=8">
 <!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
 <link rel="preload" href="./data/weights/cnn-ref.bin" as="fetch" crossorigin>
 <link rel="preload" href="./data/mnist-test.bin.gz" as="fetch" crossorigin>
@@ -23,15 +23,15 @@
 <link rel="modulepreload" href="./js/engine/rng.js">
 <link rel="modulepreload" href="./js/engine/tensor.js">
 <link rel="modulepreload" href="./js/engine/weights.js">
-<link rel="modulepreload" href="./js/ui/bars.js?v=7">
-<link rel="modulepreload" href="./js/ui/controls.js?v=7">
-<link rel="modulepreload" href="./js/ui/drawbox.js?v=7">
-<link rel="modulepreload" href="./js/ui/heat.js?v=7">
-<link rel="modulepreload" href="./js/ui/inputpanel.js?v=7">
-<link rel="modulepreload" href="./js/ui/keys.js?v=7">
-<link rel="modulepreload" href="./js/ui/link.js?v=7">
-<link rel="modulepreload" href="./js/ui/theme.js?v=7">
-<link rel="modulepreload" href="./js/ui/plot.js?v=7">
+<link rel="modulepreload" href="./js/ui/bars.js?v=8">
+<link rel="modulepreload" href="./js/ui/controls.js?v=8">
+<link rel="modulepreload" href="./js/ui/drawbox.js?v=8">
+<link rel="modulepreload" href="./js/ui/heat.js?v=8">
+<link rel="modulepreload" href="./js/ui/inputpanel.js?v=8">
+<link rel="modulepreload" href="./js/ui/keys.js?v=8">
+<link rel="modulepreload" href="./js/ui/link.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
 </head>
 <body>
 
@@ -77,7 +77,7 @@
             <h3>What the network sees</h3>
             <div class="preview-row">
                 <canvas id="preview" class="pix plot" width="84" height="84" role="img" aria-label="The drawing after centering and scaling"></canvas>
-                <p class="note">Point at any feature map and the part of the digit that pixel can see is outlined here.</p>
+                <p class="note"><span class="by-mouse">Point at any feature map and the part of the digit that pixel can see is outlined here.</span><span class="by-touch">Centered and scaled, like every MNIST digit.</span></p>
             </div>
         </div>
 
@@ -124,9 +124,13 @@
                 </div>
             </div>
 
-            <p class="note" id="insp-hint">Click a map to enlarge it.</p>
+            <p class="note" id="insp-hint"><span class="by-mouse">Click a map to enlarge it.</span><span class="by-touch">Tap a map to enlarge it. Then slide over it to see which part of your digit each pixel looks at.</span></p>
             <div class="fm-inspector" id="inspector" hidden>
                 <canvas id="insp-map" class="pix plot"></canvas>
+                <figure class="insp-field by-touch">
+                    <canvas id="insp-field" class="pix plot" width="84" height="84" role="img" aria-label="Your digit, with the part outlined that the touched pixel looks at"></canvas>
+                    <figcaption class="note">Slide over the map to see what each pixel looks at.</figcaption>
+                </figure>
                 <div>
                     <h3 id="insp-cap"></h3>
                     <div class="insp-kernel" id="insp-kernel-wrap">
@@ -213,6 +217,6 @@
     <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/cnn.js?v=7"></script>
+<script type="module" src="./js/pages/cnn.js?v=8"></script>
 </body>
 </html>

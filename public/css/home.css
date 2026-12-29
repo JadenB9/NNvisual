@@ -20,7 +20,7 @@
 .entry h2 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--border-strong); }
 /* the figure opens the page too */
 .entry h2 a::after { content: ""; position: absolute; inset: 0; }
-.entry:hover h2 a { text-decoration-color: currentColor; }
+@media (hover: hover) { .entry:hover h2 a { text-decoration-color: currentColor; } }
 .entry h2 a:focus-visible { outline: none; }
 .entry:has(h2 a:focus-visible) { outline: 2px solid var(--text-bright); outline-offset: 6px; }
 

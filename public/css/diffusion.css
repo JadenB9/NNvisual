@@ -13,7 +13,7 @@
     font: 600 15px/1.3 var(--sans);
 }
 
-.tab-row .seg-btn:hover { background: none; border-color: transparent; color: var(--text-bright); }
+@media (hover: hover) { .tab-row .seg-btn:hover { background: none; border-color: transparent; color: var(--text-bright); } }
 .tab-row .seg-btn.is-active { color: var(--text-bright); border-bottom-color: var(--text-bright); }
 
 .tab-page { padding: 22px 0 32px; }
@@ -93,5 +93,10 @@
 }
 
 @media (pointer: coarse) {
-    .rev-opts .field input { height: 40px; }
+    .rev-opts .field input { height: 44px; }
+    #class-pick .seg-btn { min-width: 46px; }
+    .tab-page sub { font-size: 12px; }
+    .film { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 2px; }
 }
+/* a phone on its side: the plane fits the screen, or a finger on it could not scroll away */
+@media (pointer: coarse) and (max-height: 500px) { #lat-map { width: min(100%, calc(100vh - 40px)); width: min(100%, calc(100dvh - 40px)); } }

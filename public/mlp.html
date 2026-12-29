@@ -9,13 +9,12 @@
 <title>NNvisual: simple classification</title>
 <meta name="description" content="Draw a digit and watch a multilayer perceptron classify it, with every activation and weight on screen. Then train one yourself on MNIST or your own handwriting.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
-<script src="./js/theme-boot.js?v=7"></script>
-<link rel="stylesheet" href="./css/icons.css?v=7">
-<link rel="stylesheet" href="./css/base.css?v=7">
-<link rel="stylesheet" href="./css/demo.css?v=7">
-<link rel="stylesheet" href="./css/mlp.css?v=7">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/icons.css?v=8">
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/demo.css?v=8">
+<link rel="stylesheet" href="./css/mlp.css?v=8">
 <!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
-<link rel="preload" href="./data/mnist-train.bin.gz" as="fetch" crossorigin>
 <link rel="preload" href="./data/mnist-test.bin.gz" as="fetch" crossorigin>
 <link rel="preload" href="./data/weights/mlp-ref.bin" as="fetch" crossorigin>
 <link rel="modulepreload" href="./js/engine/f16.js">
@@ -24,17 +23,17 @@
 <link rel="modulepreload" href="./js/engine/rng.js">
 <link rel="modulepreload" href="./js/engine/tensor.js">
 <link rel="modulepreload" href="./js/engine/weights.js">
-<link rel="modulepreload" href="./js/pages/mlp-pipeline.js?v=7">
-<link rel="modulepreload" href="./js/ui/bars.js?v=7">
-<link rel="modulepreload" href="./js/ui/charts.js?v=7">
-<link rel="modulepreload" href="./js/ui/controls.js?v=7">
-<link rel="modulepreload" href="./js/ui/drawbox.js?v=7">
-<link rel="modulepreload" href="./js/ui/heat.js?v=7">
-<link rel="modulepreload" href="./js/ui/inputpanel.js?v=7">
-<link rel="modulepreload" href="./js/ui/keys.js?v=7">
-<link rel="modulepreload" href="./js/ui/link.js?v=7">
-<link rel="modulepreload" href="./js/ui/theme.js?v=7">
-<link rel="modulepreload" href="./js/ui/plot.js?v=7">
+<link rel="modulepreload" href="./js/pages/mlp-pipeline.js?v=8">
+<link rel="modulepreload" href="./js/ui/bars.js?v=8">
+<link rel="modulepreload" href="./js/ui/charts.js?v=8">
+<link rel="modulepreload" href="./js/ui/controls.js?v=8">
+<link rel="modulepreload" href="./js/ui/drawbox.js?v=8">
+<link rel="modulepreload" href="./js/ui/heat.js?v=8">
+<link rel="modulepreload" href="./js/ui/inputpanel.js?v=8">
+<link rel="modulepreload" href="./js/ui/keys.js?v=8">
+<link rel="modulepreload" href="./js/ui/link.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
 </head>
 <body>
 
@@ -224,6 +223,6 @@
     <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/mlp.js?v=7"></script>
+<script type="module" src="./js/pages/mlp.js?v=8"></script>
 </body>
 </html>

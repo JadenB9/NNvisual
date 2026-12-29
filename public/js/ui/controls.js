@@ -1,6 +1,10 @@
 // Small control helpers shared by the demo pages: segmented button groups,
 // the brush picker, and canvases that behave like buttons.
 
+// a phone or a tablet: hints say "tap", and a finger that lifts has not moved away
+export const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const CLICK = touch ? 'Tap' : 'Click';
+
 // Mark one button of a segmented group active, for the eye (.is-active)
 // and for screen readers (aria-pressed).
 export function selectOne(box, btn) {

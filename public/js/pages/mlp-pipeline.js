@@ -1,6 +1,6 @@
-import { drawHeat } from '../ui/heat.js?v=7';
-import { tokens, withAlpha } from '../ui/theme.js?v=7';
-import { keepDrawn, mono } from '../ui/plot.js?v=7';
+import { drawHeat } from '../ui/heat.js?v=8';
+import { tokens, withAlpha } from '../ui/theme.js?v=8';
+import { keepDrawn, mono } from '../ui/plot.js?v=8';
 
 // Renders the whole forward pass: input grid -> unrolled 784 strip -> layer
 // columns -> output digits. Everything drawn is read straight off the last
@@ -47,7 +47,7 @@ export class Pipeline {
 
     // node positions for the current net + canvas size
     layout() {
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = this.canvas.clientWidth;
         const h = this.canvas.clientHeight;
         if (this.canvas.width !== Math.round(w * dpr)) this.canvas.width = Math.round(w * dpr);
@@ -82,25 +82,29 @@ export class Pipeline {
         return this.geom;
     }
 
-    nodeAt(px, py) {
+    // the nearest neuron; a finger may miss it by more than a mouse
+    nodeAt(px, py, reach = 10) {
         if (!this.geom || !this.net) return null;
+        let best = null;
+        let bestD = Infinity;
         const { xs, nodeY, nodeR } = this.geom;
         for (let l = 1; l < this.net.sizes.length; l++) {
             const count = this.net.sizes[l];
-            const hit = Math.max(10, nodeR(count) + 4);
+            const hit = Math.max(reach, nodeR(count) + 4);
             for (let i = 0; i < count; i++) {
                 const dx = px - xs[l];
                 const dy = py - nodeY(count, i);
-                if (dx * dx + dy * dy < hit * hit) return { layer: l, index: i };
+                const d = dx * dx + dy * dy;
+                if (d < hit * hit && d < bestD) { bestD = d; best = { layer: l, index: i }; }
             }
         }
-        return null;
+        return best;
     }
 
     onMove(e) {
         if (!this.net) return;
         const r = this.canvas.getBoundingClientRect();
-        const hit = this.nodeAt(e.clientX - r.left, e.clientY - r.top);
+        const hit = this.nodeAt(e.clientX - r.left, e.clientY - r.top, e.pointerType === 'mouse' ? 10 : 24);
         const changed = hit?.layer !== this.hover?.layer || hit?.index !== this.hover?.index;
         this.hover = hit;
         if (hit) {

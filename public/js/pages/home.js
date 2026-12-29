@@ -1,6 +1,6 @@
-import figures from './home-figures.js?v=7';
-import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=7';
-import { fit, keepDrawn, mono } from '../ui/plot.js?v=7';
+import figures from './home-figures.js?v=8';
+import { tokens, hexToRgb, withAlpha, onThemeChange } from '../ui/theme.js?v=8';
+import { fit, keepDrawn, mono } from '../ui/plot.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
