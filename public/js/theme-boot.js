@@ -23,7 +23,7 @@
         root.setAttribute('data-theme', name);
         document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', COLOR[name]));
         const btn = document.getElementById('theme-toggle');
-        if (btn) btn.textContent = name === 'light' ? 'Dark theme' : 'Light theme';
+        if (btn) btn.textContent = name === 'light' ? 'Dark' : 'Light';
     }
 
     // the canvases listen for this and repaint in the new palette
