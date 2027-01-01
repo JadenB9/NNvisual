@@ -88,10 +88,10 @@
         <div class="panel pipeline-panel">
             <h2>The network <span id="shape-note" class="shape-note"></span></h2>
             <div class="pipeline-wrap">
-                <canvas id="pipeline" role="img" aria-label="Diagram of the network: pixels flow through the hidden layers to ten output neurons"></canvas>
+                <canvas id="pipeline" tabindex="0" role="img" aria-label="Diagram of the network: pixels flow through the hidden layers to ten output neurons. Use the arrow keys to go from neuron to neuron."></canvas>
                 <div class="inspector" id="inspector">
                     <canvas id="insp-heat" class="pix plot" width="112" height="112"></canvas>
-                    <div class="insp-text" id="insp-text"></div>
+                    <div class="insp-text" id="insp-text" aria-live="polite"></div>
                 </div>
             </div>
             <p class="note">A line is green where the weight is positive and red where it is negative, and stronger the more signal it carries right now. A neuron fills in as it activates. Point at one, or tap it, to see its numbers. For the first layer you also get its 784 weights as an image, which is the pattern that neuron looks for.</p>

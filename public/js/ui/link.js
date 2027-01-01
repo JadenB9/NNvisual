@@ -46,6 +46,10 @@ export function buildLink(values) {
     return `#${q}`;
 }
 
+// a link opened on the page it belongs to only changes the hash, which the page
+// reads when it loads
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => location.reload());
+
 // debounced: dragging a slider would otherwise hit the browser's
 // replaceState rate limit
 let timer = 0;

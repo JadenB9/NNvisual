@@ -511,7 +511,8 @@ function buildKernelEditor() {
         inp.value = String(state.playKernel[i]);
         inp.addEventListener('change', () => {
             const v = parseFloat(inp.value);
-            state.playKernel[i] = Number.isFinite(v) ? v : 0;
+            // a shared link carries weights up to this size
+            state.playKernel[i] = Number.isFinite(v) ? Math.max(-99, Math.min(99, v)) : 0;
             inp.value = String(state.playKernel[i]);
             runPlayground();
             syncLink();

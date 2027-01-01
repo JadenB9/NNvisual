@@ -29,14 +29,20 @@ export class Pipeline {
             if (e.pointerType !== 'mouse') this.onMove(e);
         });
         canvas.addEventListener('pointerleave', (e) => {
-            if (e.pointerType !== 'mouse') return;
-            this.hover = null;
-            this.inspector.classList.remove('show');
-            this.draw();
+            if (e.pointerType === 'mouse') this.close();
         });
+        canvas.addEventListener('keydown', (e) => this.onKey(e));
+        canvas.addEventListener('blur', () => this.close());
+    }
+
+    close() {
+        this.hover = null;
+        this.inspector.classList.remove('show');
+        this.draw();
     }
 
     setState(net, acts, input) {
+        if (net !== this.net && this.hover) this.close();     // its numbers are gone
         this.net = net;
         this.acts = acts;
         this.input = input;
@@ -113,6 +119,24 @@ export class Pipeline {
             this.inspector.classList.remove('show');
         }
         if (changed) this.draw();
+    }
+
+    // the arrow keys walk from neuron to neuron
+    onKey(e) {
+        if (e.key === 'Escape') { this.close(); return; }
+        const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (!move || !this.net || !this.geom) return;
+        e.preventDefault();
+        const { sizes } = this.net;
+        const at = this.hover || { layer: 1, index: 0 };
+        const layer = this.hover ? Math.max(1, Math.min(sizes.length - 1, at.layer + move[0])) : 1;
+        const count = sizes[layer];
+        // another layer is entered at the same height
+        const index = layer !== at.layer ? Math.round((at.index / Math.max(1, sizes[at.layer] - 1)) * (count - 1))
+            : this.hover ? Math.max(0, Math.min(count - 1, at.index + move[1])) : 0;
+        this.hover = { layer, index };
+        this.showInspector(this.hover, this.geom.xs[layer], this.geom.nodeY(count, index));
+        this.draw();
     }
 
     showInspector(hit, px, py) {

@@ -8,6 +8,7 @@ import { DrawBox } from '../ui/drawbox.js?v=9';
 import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=9';
 import { tokens, onThemeChange } from '../ui/theme.js?v=9';
 import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=9';
+import { MAX_EXAMPLES, cleanExamples, addExamples } from '../ui/userdigits.js?v=9';
 import { bindKeys } from '../ui/keys.js?v=9';
 import { Bars } from '../ui/bars.js?v=9';
 import { LineChart } from '../ui/charts.js?v=9';
@@ -49,7 +50,6 @@ const LINK = {
 };
 const LAYER_MIN = 2;
 const LAYER_MAX = 48;
-const MAX_EXAMPLES = 500;
 const PIN_NOTE = 'Pin a run once it has trained, then change the learning rate or the layers and train again to compare the two.';
 let pinned = null;   // description of the run pinned on the charts
 
@@ -179,7 +179,7 @@ function resetTrainingState() {
     $('train-note').textContent = '';
     lossChart.reset();
     accChart.reset();
-    $('pin-run').disabled = true;
+    $('pin-run').disabled = !pinned;     // a pinned run can be unpinned at any time
     $('shape-note').textContent = state.net.sizes.join('-');
     renderWeightGallery();
     centerStep();
@@ -629,13 +629,6 @@ function loadUserData() {
     } catch { /* fresh start */ }
 }
 
-// keep only well-formed examples: a 0-9 label and 784 pixel values in 0..255
-function cleanExamples(list) {
-    return list.filter((e) => e && Number.isInteger(e.label) && e.label >= 0 && e.label <= 9
-        && Array.isArray(e.px) && e.px.length === 784
-        && e.px.every((v) => Number.isFinite(v) && v >= 0 && v <= 255)).slice(0, MAX_EXAMPLES);
-}
-
 function saveUserData() {
     try {
         localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, examples: state.userData }));
@@ -722,13 +715,13 @@ function updateStatus() {
 
 function updateStats() {
     const acc = accChart.series[0].data;
-    const uacc = userAccuracy();
+    const uacc = state.source === 'mnist' ? null : userAccuracy();     // runs every frame while training
     const rows = [
         ['Epochs', String(state.epoch)],
         ['Loss on the last batch', lastLoss == null ? '–' : lastLoss.toFixed(3)],
         ['Test accuracy', acc.length ? `${(acc[acc.length - 1] * 100).toFixed(1)}%` : '–'],
     ];
-    if (uacc != null && state.source !== 'mnist') rows.push(['Accuracy on your digits', `${(uacc * 100).toFixed(0)}%`]);
+    if (uacc != null) rows.push(['Accuracy on your digits', `${(uacc * 100).toFixed(0)}%`]);
     $('train-stats').replaceChildren(...rows.flatMap(([k, v]) => {
         const dt = document.createElement('dt');
         const dd = document.createElement('dd');
@@ -876,13 +869,13 @@ $('import-data').addEventListener('click', () => {
     try {
         const parsed = JSON.parse(io.value);
         if (!Array.isArray(parsed.examples)) throw new Error('bad shape');
-        const clean = cleanExamples(parsed.examples);
-        const skipped = parsed.examples.length - clean.length;
-        state.userData = clean;
+        const { examples, added, same, skipped } = addExamples(state.userData, parsed.examples);
+        state.userData = examples;
         state.order = [];
         state.cursor = 0;
         io.hidden = true;
-        $('data-note').textContent = `Imported ${clean.length} ${clean.length === 1 ? 'digit' : 'digits'}.`
+        $('data-note').textContent = `Added ${added} ${added === 1 ? 'digit' : 'digits'}. You have ${examples.length} in total.`
+            + (same > 0 ? ` ${same} ${same === 1 ? 'was' : 'were'} here already.` : '')
             + (skipped > 0 ? ` Skipped ${skipped} that were damaged or over the limit of ${MAX_EXAMPLES}.` : '');
         saveUserData();
         renderGallery();

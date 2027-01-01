@@ -103,13 +103,27 @@ function setLine(el, parts) {
     buildCosExplorer();
     const link = readLinkState();
     resetText(link.seed);
-    // a shared link: regrow the same tokens from the same seed
-    for (let i = 0; i < (link.n || 0); i++) advance();
-    if (link.n) refresh(true);
     keepDrawn($('attn-matrix'), renderAttn);
     keepDrawn($('chips'), drawArcs);
     requestAnimationFrame(loop);
+    if (link.n) regrow(link.n);
 })();
+
+// A shared link grows the same tokens from the same seed. 400 of them take
+// seconds, so the page gets a turn in between and shows how far it is.
+async function regrow(n) {
+    const mine = state.tokens;      // a reset starts another list
+    let since = performance.now();
+    while (mine.length < state.promptLen + n) {
+        advance();
+        if (performance.now() - since < 30) continue;
+        renderText();
+        await new Promise(requestAnimationFrame);
+        if (state.tokens !== mine || state.playing) return;
+        since = performance.now();
+    }
+    refresh(true);
+}
 
 // ---------- shareable settings ----------
 function readLinkState() {
@@ -706,6 +720,15 @@ function buildEmbMap() {
     canvas.addEventListener('pointerdown', onPoint);
     // a finger lifts right after it lands: its neighbors stay until the next tap
     canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { hover = -1; draw(); } });
+    // the arrow keys go through the characters one by one
+    canvas.addEventListener('keydown', (e) => {
+        const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        hover = hover < 0 ? Math.max(0, marked) : (hover + by + m.vocab) % m.vocab;
+        draw();
+    });
+    canvas.addEventListener('blur', () => { hover = -1; draw(); });
     keepDrawn(canvas, draw);
     redrawEmb = draw;
 }

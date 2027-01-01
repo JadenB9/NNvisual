@@ -90,3 +90,18 @@ test('a dataset image reaches the network untouched, a drawing is centered first
     }
     assert.ok(moved > 0);
 });
+
+test('an import adds to the digits that are there and never takes one away', async () => {
+    const { addExamples, cleanExamples, MAX_EXAMPLES } = await load('js/ui/userdigits.js');
+    const digit = (label, v) => ({ label, px: new Array(784).fill(v) });
+    const mine = [digit(1, 1), digit(2, 2), digit(3, 3)];
+    const got = addExamples(mine, [digit(3, 3), digit(4, 4), { label: 11, px: [] }, null]);
+    assert.deepEqual(got.examples.map((e) => e.label), [1, 2, 3, 4]);
+    assert.deepEqual([got.added, got.same, got.skipped], [1, 1, 2]);
+    assert.equal(mine.length, 3);
+    assert.deepEqual(addExamples(mine, []).examples, mine);
+    // what doesn't fit is counted, not squeezed in
+    const full = Array.from({ length: MAX_EXAMPLES }, (_, i) => digit(i % 10, i / 2));
+    assert.deepEqual([addExamples(full, [digit(5, 255)]).added, addExamples(full, [digit(5, 255)]).skipped], [0, 1]);
+    assert.equal(cleanExamples([...full, digit(1, 1)]).length, MAX_EXAMPLES);
+});
