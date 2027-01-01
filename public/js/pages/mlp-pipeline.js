@@ -19,6 +19,7 @@ export class Pipeline {
         this.pulse = 0;       // forward sweep progress 0..1 (1 = idle)
         this.bpPulse = 1;     // backward sweep progress
         this.hover = null;
+        this.byKey = false;   // hover was set with the arrow keys
         this.geom = null;
         keepDrawn(canvas, () => this.draw());
 
@@ -32,7 +33,8 @@ export class Pipeline {
             if (e.pointerType === 'mouse') this.close();
         });
         canvas.addEventListener('keydown', (e) => this.onKey(e));
-        canvas.addEventListener('blur', () => this.close());
+        // what a finger pinned stays when the next tap is on a button
+        canvas.addEventListener('blur', () => { if (this.byKey) this.close(); });
     }
 
     close() {
@@ -113,6 +115,7 @@ export class Pipeline {
         const hit = this.nodeAt(e.clientX - r.left, e.clientY - r.top, e.pointerType === 'mouse' ? 10 : 24);
         const changed = hit?.layer !== this.hover?.layer || hit?.index !== this.hover?.index;
         this.hover = hit;
+        this.byKey = false;
         if (hit) {
             this.showInspector(hit, e.clientX - r.left, e.clientY - r.top);
         } else {
@@ -135,6 +138,7 @@ export class Pipeline {
         const index = layer !== at.layer ? Math.round((at.index / Math.max(1, sizes[at.layer] - 1)) * (count - 1))
             : this.hover ? Math.max(0, Math.min(count - 1, at.index + move[1])) : 0;
         this.hover = { layer, index };
+        this.byKey = true;
         this.showInspector(this.hover, this.geom.xs[layer], this.geom.nodeY(count, index));
         this.draw();
     }
