@@ -1,19 +1,19 @@
 import { mulberry32, shuffle } from '../engine/rng.js';
-import { fillDigits } from '../ui/inputpanel.js?v=9';
-import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=9';
+import { fillDigits } from '../ui/inputpanel.js?v=10';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=10';
 import { MLP } from '../engine/mlp.js';
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
-import { DrawBox } from '../ui/drawbox.js?v=9';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=9';
-import { tokens, onThemeChange } from '../ui/theme.js?v=9';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=9';
-import { MAX_EXAMPLES, cleanExamples, addExamples } from '../ui/userdigits.js?v=9';
-import { bindKeys } from '../ui/keys.js?v=9';
-import { Bars } from '../ui/bars.js?v=9';
-import { LineChart } from '../ui/charts.js?v=9';
-import { Pipeline } from './mlp-pipeline.js?v=9';
-import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=9';
+import { DrawBox } from '../ui/drawbox.js?v=10';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=10';
+import { tokens, onThemeChange } from '../ui/theme.js?v=10';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=10';
+import { MAX_EXAMPLES, cleanExamples, addExamples } from '../ui/userdigits.js?v=10';
+import { bindKeys } from '../ui/keys.js?v=10';
+import { Bars } from '../ui/bars.js?v=10';
+import { LineChart } from '../ui/charts.js?v=10';
+import { Pipeline } from './mlp-pipeline.js?v=10';
+import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
