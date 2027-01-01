@@ -1,4 +1,4 @@
-plex-sans.woff2: Copyright 2017 IBM Corp. with Reserved Font Name "Plex"
+j4-sans.woff2 (IBM Plex Sans, cut down and renamed): Copyright 2017 IBM Corp. with Reserved Font Name "Plex"
 space-grotesk.woff2: Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 jetbrains-mono.woff2: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 

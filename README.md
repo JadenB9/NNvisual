@@ -74,7 +74,7 @@ public/           the deployable site (static, self-contained)
   js/engine/      the math: tensor ops, mlp, conv, transformer, diffusion
   js/pages/       one controller per demo
   js/ui/          draw box, heatmaps, bars, charts, plot axes, theme
-  fonts/          IBM Plex Sans, Space Grotesk and JetBrains Mono, with their license
+  fonts/          J4 Sans, Space Grotesk and JetBrains Mono, with their license
   data/           mnist subsets + fp16 model weights
 training/         numpy trainers + dataset packer (python3 + numpy only)
 tests/            engine tests + golden gates pinning JS to the trainers
@@ -102,8 +102,8 @@ Corinna Cortes, licensed
 
 ## Fonts
 
-IBM Plex Sans, Space Grotesk and JetBrains Mono, under the SIL Open Font
-License 1.1. The site has its own copies at `/fonts/`, so the sync points there and
+J4 Sans, Space Grotesk and JetBrains Mono, under the SIL Open Font License 1.1.
+J4 Sans is IBM Plex Sans, cut down and renamed. The site has its own copies at `/fonts/`, so the sync points there and
 leaves these out.
 
 ## License
