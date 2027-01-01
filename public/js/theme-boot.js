@@ -9,7 +9,6 @@
     function wanted() {
         try {
             const saved = localStorage.getItem('theme');
-            if (localStorage.getItem('shade') === 'black') root.setAttribute('data-shade', 'black');
             if (saved === 'light') return saved;
         } catch { /* private windows refuse localStorage */ }
         return 'dark';
@@ -21,7 +20,7 @@
 
     function apply(name) {
         root.setAttribute('data-theme', name);
-        const page = name === 'light' ? '#ffffff' : root.getAttribute('data-shade') === 'black' ? '#0a0a0a' : '#181a1b';
+        const page = name === 'light' ? '#f2f1ef' : '#181a1b';
         document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', page));
         const btn = document.getElementById('theme-toggle');
         if (btn) btn.textContent = name === 'light' ? 'Dark' : 'Light';

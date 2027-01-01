@@ -1,6 +1,6 @@
 // What the plots share: sharp canvases that follow their CSS size, the font,
 // axes with round-number ticks, and pixel numbers around an image.
-import { tokens } from './theme.js?v=8';
+import { tokens } from './theme.js?v=9';
 
 const MONO = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
 

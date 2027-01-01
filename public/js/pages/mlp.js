@@ -1,18 +1,18 @@
 import { mulberry32, shuffle } from '../engine/rng.js';
-import { fillDigits } from '../ui/inputpanel.js?v=8';
-import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=8';
+import { fillDigits } from '../ui/inputpanel.js?v=9';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=9';
 import { MLP } from '../engine/mlp.js';
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
-import { DrawBox } from '../ui/drawbox.js?v=8';
-import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=8';
-import { tokens, onThemeChange } from '../ui/theme.js?v=8';
-import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=8';
-import { bindKeys } from '../ui/keys.js?v=8';
-import { Bars } from '../ui/bars.js?v=8';
-import { LineChart } from '../ui/charts.js?v=8';
-import { Pipeline } from './mlp-pipeline.js?v=8';
-import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=8';
+import { DrawBox } from '../ui/drawbox.js?v=9';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=9';
+import { tokens, onThemeChange } from '../ui/theme.js?v=9';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=9';
+import { bindKeys } from '../ui/keys.js?v=9';
+import { Bars } from '../ui/bars.js?v=9';
+import { LineChart } from '../ui/charts.js?v=9';
+import { Pipeline } from './mlp-pipeline.js?v=9';
+import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 

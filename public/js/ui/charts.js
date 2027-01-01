@@ -1,7 +1,7 @@
 // Line chart over epochs for the loss and accuracy histories. Series colors
 // are token names (see ui/theme.js) so the chart follows the theme.
-import { tokens } from './theme.js?v=8';
-import { fit, axes, keepDrawn, mono, ticks } from './plot.js?v=8';
+import { tokens } from './theme.js?v=9';
+import { fit, axes, keepDrawn, mono, ticks } from './plot.js?v=9';
 
 export class LineChart {
     constructor(canvas, series, { yMax = null, emptyMax = 1, format = (v) => v.toFixed(2) } = {}) {
