@@ -1,13 +1,19 @@
 import { mulberry32, shuffle } from '../engine/rng.js';
+import { fillDigits } from '../ui/inputpanel.js?v=10';
+import { fit, axes, keepDrawn, pixelAxes, mono } from '../ui/plot.js?v=10';
 import { MLP } from '../engine/mlp.js';
 import { fetchWeights } from '../engine/weights.js';
-import { fetchDataset, preprocessDrawing } from '../engine/mnist.js';
-import { DrawBox } from '../ui/drawbox.js';
-import { drawHeat } from '../ui/heat.js';
-import { Bars } from '../ui/bars.js';
-import { LineChart } from '../ui/charts.js';
-import { Pipeline } from './mlp-pipeline.js';
-import { buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js';
+import { fetchDataset } from '../engine/mnist.js';
+import { DrawBox } from '../ui/drawbox.js?v=10';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=10';
+import { tokens, onThemeChange } from '../ui/theme.js?v=10';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=10';
+import { MAX_EXAMPLES, cleanExamples, addExamples } from '../ui/userdigits.js?v=10';
+import { bindKeys } from '../ui/keys.js?v=10';
+import { Bars } from '../ui/bars.js?v=10';
+import { LineChart } from '../ui/charts.js?v=10';
+import { Pipeline } from './mlp-pipeline.js?v=10';
+import { CLICK, aDigit, buildBrushPicker, segButton, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,14 +42,30 @@ const state = {
 
 const STORE_KEY = 'nnvisual-userdata-v1';
 
+// what a shared link carries: the architecture and the two training dials
+const LINK = {
+    layers: { ints: [2, 48, 3] },
+    lr: { oneOf: ['0.01', '0.05', '0.1', '0.3', '1'] },
+    batch: { oneOf: ['16', '32', '64'] },
+};
+const LAYER_MIN = 2;
+const LAYER_MAX = 48;
+const PIN_NOTE = 'Pin a run once it has trained, then change the learning rate or the layers and train again to compare the two.';
+let pinned = null;   // description of the run pinned on the charts
+
 // ---------- dom ----------
 const pipeline = new Pipeline($('pipeline'), $('inspector'), $('insp-heat'), $('insp-text'));
 const bars = new Bars($('bars'), [...Array(10).keys()].map(String));
-const lossChart = new LineChart($('chart-loss'), [{ color: '#86c3d6', label: 'loss' }]);
-const accChart = new LineChart($('chart-acc'), [{ color: '#6a9955', label: 'test acc' }], { yMax: 1 });
+const lossChart = new LineChart($('chart-loss'), [{ color: 'mark', label: 'This run' }], { emptyMax: 2.4, format: (v) => v.toFixed(3) });
+const accChart = new LineChart($('chart-acc'), [{ color: 'mark', label: 'This run' }], { yMax: 1, format: (v) => `${(v * 100).toFixed(1)}%` });
 
+const EXAMPLE = 35;     // the 4 on the home page
 const draw = new DrawBox($('draw'), { onchange: onDrawChange });
 const dataDraw = new DrawBox($('data-draw'), { onchange: updateAddButton });
+pixelAxes($('draw'), 28, 7);
+pixelAxes($('data-draw'), 28, 7);
+keepDrawn($('bowl'), drawBowl);
+$('pin-note').textContent = PIN_NOTE;
 
 function updateAddButton() {
     $('add-example').disabled = dataDraw.empty || state.pickedLabel == null;
@@ -54,19 +76,17 @@ function updateAddButton() {
     const fill = $('load-fill');
     const text = $('load-text');
     try {
-        const seen = [0, 0, 0];
+        const seen = [0, 0];
         const track = (i) => (got, total) => {
             seen[i] = total ? got / total : 0;
-            const pct = Math.round(((seen[0] + seen[1] + seen[2]) / 3) * 100);
+            const pct = Math.round(((seen[0] + seen[1]) / 2) * 100);
             fill.style.width = `${pct}%`;
-            text.textContent = `fetching mnist + weights… ${pct}%`;
+            text.textContent = `Loading digits and weights, ${pct}%`;
         };
-        const [train, test, ref] = await Promise.all([
-            fetchDataset('./data/mnist-train.bin', track(0)),
-            fetchDataset('./data/mnist-test.bin', track(1)),
-            fetchWeights('./data/weights/mlp-ref.bin', track(2)),
+        const [test, ref] = await Promise.all([
+            fetchDataset('./data/mnist-test.bin', track(0)),
+            fetchWeights('./data/weights/mlp-ref.bin', track(1)),
         ]);
-        state.train = train;
         state.test = test;
         state.ref = ref;
     } catch (err) {
@@ -77,18 +97,31 @@ function updateAddButton() {
 
     loadUserData();
     buildRefNet();
+    readLinkState();
     buildBrushPicker($('brush-pick'), (sigma) => {
         draw.setBrush(sigma);
         dataDraw.setBrush(sigma);
-    }, 'strokes in both draw boxes');
+    });
     renderLayerEditor();
     renderLabelPick();
     renderGallery();
     fillSamples();
-    onDrawChange(draw.value);
+    draw.showExample(state.test.image(EXAMPLE));
     updateStatus();
     requestAnimationFrame(frame);
+    loadTraining().catch(() => { /* pressing Train tries again and says so */ });
 })();
+
+// The digits to train on are most of the download, and drawing one doesn't need
+// them: they come in after the page works.
+let training = null;
+function loadTraining() {
+    training ||= fetchDataset('./data/mnist-train.bin').then(
+        (set) => { state.train = set; },
+        (err) => { training = null; throw err; },
+    );
+    return training;
+}
 
 function buildRefNet() {
     const sizes = state.ref.meta.sizes;
@@ -105,29 +138,61 @@ function freshNet() {
     resetTrainingState();
 }
 
+// ---------- shareable settings ----------
+// Fresh nets and the epoch shuffle are seeded, so two people opening the same
+// link and pressing "1 epoch" see the same loss curve.
+function readLinkState() {
+    const got = parseLink(location.hash, LINK);
+    if (got.lr) {
+        $('lr').value = got.lr;
+        state.lr = parseFloat(got.lr);
+    }
+    if (got.batch) {
+        $('batch').value = got.batch;
+        state.batch = parseInt(got.batch, 10);
+    }
+    if (got.layers && JSON.stringify(got.layers) !== JSON.stringify(state.hiddenSizes)) {
+        state.hiddenSizes = got.layers;
+        freshNet();
+    }
+}
+
+function linkHash() {
+    return buildLink({ layers: state.hiddenSizes.join(','), lr: $('lr').value, batch: $('batch').value });
+}
+
+function syncLink() {
+    putLinkInBar(linkHash());
+}
+
 function resetTrainingState() {
     state.epoch = 0;
     state.cursor = 0;
     state.order = [];
     state.playing = false;
+    state.stopAtEpochEnd = false;
     state.probe = null;
-    $('train').textContent = 'train';
+    state.lastBatch = null;
+    lastLoss = null;
+    epochLosses = [];
+    $('train').textContent = 'Train';
     $('train-note').textContent = '';
     lossChart.reset();
     accChart.reset();
-    $('shape-note').textContent = state.net.sizes.join(' → ');
-    $('bowl-lr-out').textContent = state.lr.toFixed(2);
+    $('pin-run').disabled = !pinned;     // a pinned run can be unpinned at any time
+    $('shape-note').textContent = state.net.sizes.join('-');
     renderWeightGallery();
-    drawBowl();
+    centerStep();
     classify();
     updateStats();
     updateStatus();
 }
 
 // ---------- input / classify ----------
-function onDrawChange(value) {
-    state.input = preprocessDrawing(value);
+function onDrawChange() {
+    state.input = draw.input;
     drawHeat($('preview'), state.input, 28, 28, { max: 1 });
+    $('export-png').disabled = !state.input.some((v) => v > 0.02);
     classify(true);
 }
 
@@ -141,6 +206,8 @@ function classify(pulse = false) {
     let best = 0;
     for (let o = 1; o < nOut; o++) if (fwd.out[o] > fwd.out[best]) best = o;
 
+    // a blank pad still gives ten numbers, but there is no answer to point out
+    const top = draw.empty ? -1 : best;
     if (showLogits) {
         // map logits into [0,1] for the bar widths, print the true values
         let lo = Infinity;
@@ -148,56 +215,32 @@ function classify(pulse = false) {
         for (let o = 0; o < nOut; o++) { lo = Math.min(lo, logits[o]); hi = Math.max(hi, logits[o]); }
         const span = hi - lo || 1;
         const vals = [...Array(nOut).keys()].map((o) => (logits[o] - lo) / span);
-        bars.update(vals, best);
-        for (let o = 0; o < nOut; o++) bars.rows[o].value.textContent = logits[o].toFixed(2);
+        bars.update(vals, top);
+        for (let o = 0; o < nOut; o++) bars.rows[o].value.textContent = logits[o].toFixed(2).replace('-', '−');
     } else {
-        bars.update(Array.from(fwd.out.slice(0, 10)), best);
+        bars.update(Array.from(fwd.out.slice(0, 10)), top);
     }
-    $('pred').textContent = draw.empty && !state.loadedSample ? '–' : String(best);
+    $('pred').textContent = draw.empty ? '–' : String(best);
 
-    pipeline.setState(state.net, { acts: fwd.acts, zs: fwd.zs }, state.input);
+    pipeline.setState(state.net, { acts: fwd.acts, zs: fwd.zs, out: fwd.out }, state.input);
     if (pulse && !prefersReducedMotion()) pipeline.startPulse();
     pipeline.draw();
 }
 
 // ---------- samples strip ----------
 function fillSamples() {
-    const strip = $('samples');
-    strip.textContent = '';
-    const rand = mulberry32(Date.now() & 0xffff);
-    const used = new Set();
-    for (let d = 0; d < 10; d++) {
-        // find a random test image with label d
-        let idx = -1;
-        for (let tries = 0; tries < 200; tries++) {
-            const i = Math.floor(rand() * state.test.count);
-            if (state.test.labels[i] === d && !used.has(i)) { idx = i; break; }
-        }
-        if (idx < 0) continue;
-        used.add(idx);
-        const c = document.createElement('canvas');
-        c.width = 28;
-        c.height = 28;
-        c.style.width = '34px';
-        c.style.height = '34px';
-        c.className = 'pix';
-        const img = state.test.image(idx);
-        drawHeat(c, img, 28, 28, { max: 1 });
-        makeClickable(c, `load a real test digit: ${d}`, () => {
-            state.loadedSample = true;
-            draw.setValue(img);
-            state.loadedSample = false;
-        });
-        strip.append(c);
-    }
+    fillDigits($('samples'), state.test, {
+        label: (d) => `Load a test digit: ${d}`,
+        onPick: (img) => draw.setValue(img),
+    });
 }
 
 // ---------- training data assembly ----------
 function trainingSet() {
-    if (state.source === 'mnist') return { kind: 'mnist', count: state.train.count };
+    if (state.source === 'mnist') return { kind: 'mnist', count: state.train ? state.train.count : 0 };
     const user = state.userData;
     if (state.source === 'user') return { kind: 'user', count: user.length };
-    return { kind: 'both', count: state.train.count + user.length };
+    return { kind: 'both', count: state.train ? state.train.count + user.length : 0 };
 }
 
 function fillTrainBatch(x, y, batchSize) {
@@ -227,7 +270,7 @@ function fillTrainBatch(x, y, batchSize) {
 // ---------- the training loop ----------
 const batchX = new Float32Array(64 * 784);
 const batchY = new Uint8Array(64);
-let lastLoss = 0;
+let lastLoss = null;
 let epochLosses = [];
 
 function frame() {
@@ -242,7 +285,7 @@ function frame() {
             state.lastBatch = { x: batchX.slice(0, n * 784), y: batchY.slice(0, n), n };
             if (state.cursor >= trainingSet().count) {
                 endOfEpoch();
-                if (state.stopAtEpochEnd) { state.stopAtEpochEnd = false; setPlaying(false); }
+                if (state.stopAtEpochEnd) setPlaying(false);
                 break;
             }
         }
@@ -262,9 +305,72 @@ function endOfEpoch() {
     const acc = testAccuracy();
     lossChart.push(meanLoss);
     accChart.push(acc);
+    $('pin-run').disabled = false;
     if (state.epoch % 2 === 0) renderWeightGallery();
     probeLoss();
     updateStatus();
+}
+
+// one minibatch of SGD, then the backward pass that produced it, replayed
+function stepBatch() {
+    if (noDigits(stepBatch)) return;
+    setPlaying(false);
+    const n = fillTrainBatch(batchX, batchY, state.batch);
+    if (n === 0) return;
+    lastLoss = state.net.trainBatch(batchX, batchY, n, state.lr);
+    epochLosses.push(lastLoss);
+    state.lastBatch = { x: batchX.slice(0, n * 784), y: batchY.slice(0, n), n };
+    state.usingRef = false;
+    if (state.cursor >= trainingSet().count) endOfEpoch();
+    else probeLoss();
+    classify();
+    updateStats();
+    updateStatus();
+    if (!prefersReducedMotion()) pipeline.startBackprop();
+    $('train-note').textContent = `One batch of ${n}, loss ${lastLoss.toFixed(3)}. Its gradients are sweeping back through the diagram.`;
+}
+
+// training on your own digits needs at least one of them, and MNIST has to be here;
+// then does what was pressed once it is
+let waiting = null;
+function noDigits(then) {
+    if (!state.train && state.source !== 'user') {
+        const first = !waiting;
+        waiting = then;
+        $('train-note').textContent = 'The training digits are still loading. This starts once they are here.';
+        if (first) {
+            loadTraining().then(() => {
+                const go = waiting;
+                waiting = null;
+                $('train-note').textContent = '';
+                go();
+            }, (err) => {
+                waiting = null;
+                $('train-note').textContent = `The training digits could not be loaded (${err.message}). Press the button to try again.`;
+            });
+        }
+        return true;
+    }
+    if (trainingSet().count > 0) return false;
+    $('train-note').textContent = 'You have no digits yet. Draw some under “Teach it your handwriting” first.';
+    return true;
+}
+
+// keep this run's curves on the charts so the next run can be compared to it
+function togglePin() {
+    if (pinned) {
+        lossChart.unpin();
+        accChart.unpin();
+        pinned = null;
+    } else {
+        if (!lossChart.pin('Pinned')) return;
+        accChart.pin('Pinned');
+        const layers = state.net.sizes.slice(1, -1).join(' and ');
+        pinned = `${layers} hidden neurons, learning rate ${state.lr}, batches of ${state.batch}, ${state.epoch} ${state.epoch === 1 ? 'epoch' : 'epochs'}`;
+    }
+    $('pin-run').textContent = pinned ? 'Unpin' : 'Pin this run';
+    $('pin-run').disabled = !pinned && state.epoch === 0;
+    $('pin-note').textContent = pinned ? `The dashed line is the pinned run: ${pinned}.` : PIN_NOTE;
 }
 
 function testAccuracy() {
@@ -292,20 +398,23 @@ function userAccuracy() {
     return state.net.accuracy(x, y, n);
 }
 
-function setPlaying(on) {
-    if (on && trainingSet().count === 0) {
-        $('data-note').textContent = 'no examples yet — draw some digits below first.';
-        return;
-    }
+function setPlaying(on, oneEpoch = false) {
+    if (on && noDigits(() => setPlaying(on, oneEpoch))) return;
+    state.stopAtEpochEnd = on && oneEpoch;
     // the pretrained net was trained with Adam on a decaying schedule; plain
     // SGD at a big step can knock it out of its valley, which looks like a bug
     if (on && state.usingRef && state.lr >= 0.1) {
-        $('train-note').textContent = 'continuing from the pretrained net — it was trained with a gentler '
-            + 'optimizer, so a step this big may knock accuracy down at first. Try 0.01, or reset for a fresh net.';
+        $('train-note').textContent = 'You are continuing from the trained network. It was trained with a gentler '
+            + 'optimizer, so steps this big may lower its accuracy at first. Try 0.01, or press Reset for a new one.';
+    } else if (on) {
+        $('train-note').textContent = '';
     }
     state.playing = on;
-    $('train').textContent = on ? 'pause' : 'train';
-    if (on) state.usingRef = false;
+    $('train').textContent = on ? 'Pause' : 'Train';
+    if (on && state.usingRef) {
+        state.usingRef = false;
+        updateStatus();
+    }
 }
 
 // ---------- gradient descent probe (the "bowl") ----------
@@ -313,9 +422,8 @@ function probeLoss() {
     if (!state.lastBatch || !state.net.lastGrads) return;
     const { gw, gb } = state.net.lastGrads;
     const net = state.net;
-    const probeN = Math.min(256, state.lastBatch.n * 8, trainingSet().count);
-    // reuse the last batch as the probe set (honest: it's the loss surface
-    // the step was actually taken on)
+    // measured on the last batch, because that's the surface the step was
+    // taken on
     const { x, y, n } = state.lastBatch;
 
     // save weights
@@ -345,43 +453,52 @@ function probeLoss() {
         net.weights[l].set(savedW[l]);
         net.biases[l].set(savedB[l]);
     }
-    state.probe = { alphas, losses, probeN };
+    state.probe = { alphas, losses, lr: state.lr };
+    drawBowl();
+}
+
+// The slider runs from 0 to 2.5 times the learning rate the curve was measured
+// for, so 40 is that learning rate itself.
+function sliderStep() {
+    return ($('bowl-lr').value / 100) * 2.5 * (state.probe ? state.probe.lr : state.lr);
+}
+
+function centerStep() {
+    $('bowl-lr').value = '40';
     drawBowl();
 }
 
 function drawBowl() {
-    const canvas = $('bowl');
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.font = '19px "Plex Mono", ui-monospace, monospace';
+    const c = fit($('bowl'));
+    $('bowl-lr-out').textContent = sliderStep().toFixed(3);
+    if (!c) return;
+    const { ctx } = c;
+    const t = tokens();
     if (!state.probe) {
-        ctx.fillStyle = '#5f5c55';
+        const p = axes(c, { x: { min: 0, max: 1, ticks: [], label: 'step size' }, y: { min: 0, max: 1, ticks: [] } });
+        ctx.fillStyle = t.muted;
+        ctx.font = mono(12);
         ctx.textAlign = 'center';
-        ctx.font = '15px "Plex Mono", ui-monospace, monospace';
-        ctx.fillText('train an epoch to measure the', w / 2, h / 2 - 6);
-        ctx.fillText('real loss landscape here', w / 2, h / 2 + 16);
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Train one batch to measure this', (p.left + p.right) / 2, (p.top + p.bottom) / 2);
         return;
     }
     const { alphas, losses } = state.probe;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const v of losses) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    const pad = 26;
-    const xAt = (a) => pad + ((a - alphas[0]) / (alphas[alphas.length - 1] - alphas[0])) * (w - 2 * pad);
-    const yAt = (v) => h - pad - ((v - lo) / (hi - lo || 1)) * (h - 2 * pad);
-
-    ctx.strokeStyle = '#86c3d6';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    alphas.forEach((a, i) => {
-        if (i === 0) ctx.moveTo(xAt(a), yAt(losses[i]));
-        else ctx.lineTo(xAt(a), yAt(losses[i]));
+    const lo = Math.min(...losses);
+    const hi = Math.max(...losses);
+    const room = (hi - lo || Math.abs(hi) || 1) * 0.18;
+    const { xAt, yAt, left, right } = axes(c, {
+        x: { min: alphas[0], max: alphas[alphas.length - 1], label: 'step size' },
+        y: { min: lo - room * 0.4, max: hi + room, format: (v) => String(Number(v.toPrecision(3))) },
     });
+
+    ctx.strokeStyle = t.mark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    alphas.forEach((a, i) => ctx.lineTo(xAt(a), yAt(losses[i])));
     ctx.stroke();
 
-    const lerp = (alpha) => {
+    const lossAt = (alpha) => {
         for (let i = 1; i < alphas.length; i++) {
             if (alpha <= alphas[i]) {
                 const f = (alpha - alphas[i - 1]) / (alphas[i] - alphas[i - 1]);
@@ -390,23 +507,30 @@ function drawBowl() {
         }
         return losses[losses.length - 1];
     };
-
-    // marker: where we are (alpha 0) and where the chosen lr lands
+    // where the weights are now, and where the chosen step would land
     const mark = (alpha, color, label) => {
+        const x = xAt(alpha);
+        const y = yAt(lossAt(alpha));
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.arc(xAt(alpha), yAt(lerp(alpha)), 6, 0, Math.PI * 2);
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.font = mono(12, 700);
+        ctx.textBaseline = 'alphabetic';
+        const half = ctx.measureText(label).width / 2;
         ctx.textAlign = 'center';
-        ctx.fillText(label, xAt(alpha), yAt(lerp(alpha)) - 12);
+        const lx = Math.max(left + half + 6, Math.min(right - half - 6, x));
+        ctx.lineWidth = 5;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = t.page;       // keeps the curve out of the letters
+        ctx.strokeText(label, lx, y - 11);
+        ctx.fillText(label, lx, y - 11);
     };
-    mark(0, '#eeebe3', 'here');
-    const ghostLr = parseFloat($('bowl-lr').dataset.value || state.lr);
-    mark(ghostLr, '#6a9955', `step lr=${ghostLr.toFixed(2)}`);
-
-    ctx.fillStyle = '#5f5c55';
-    ctx.textAlign = 'left';
-    ctx.fillText('→ along the gradient', pad, h - 6);
+    const step = sliderStep();
+    // the two labels would sit on top of each other for a tiny step
+    const close = xAt(step) - xAt(0) < 90;
+    mark(0, t.ink, close ? '' : 'now');
+    mark(step, t.err, `step ${step.toFixed(3)}`);
 }
 
 // ---------- weight gallery ----------
@@ -419,10 +543,8 @@ function renderWeightGallery() {
         const c = document.createElement('canvas');
         c.width = 28;
         c.height = 28;
-        c.style.width = '42px';
-        c.style.height = '42px';
         c.className = 'pix';
-        c.title = `hidden1 #${j}`;
+        c.title = `Hidden layer 1, neuron ${j + 1}`;
         drawHeat(c, w.subarray(j * 784, (j + 1) * 784), 28, 28, { signed: true });
         box.append(c);
     }
@@ -432,34 +554,58 @@ function renderWeightGallery() {
 function renderLayerEditor() {
     const box = $('layers');
     box.textContent = '';
-    state.hiddenSizes.forEach((count, idx) => {
+    state.hiddenSizes.forEach((_, idx) => {
         const chip = document.createElement('div');
         chip.className = 'layer-chip';
         const label = document.createElement('span');
         label.className = 'lc-label';
-        label.textContent = `hidden ${idx + 1}`;
-        const minus = mkBtn('−', `fewer neurons in hidden layer ${idx + 1}`, () => {
-            if (state.hiddenSizes[idx] > 2) {
-                state.hiddenSizes[idx]--;
-                renderLayerEditor();
-                freshNet();
-            }
-        });
+        label.textContent = `Hidden layer ${idx + 1}`;
         const value = document.createElement('span');
         value.className = 'lc-count';
-        value.textContent = String(count);
-        const plus = mkBtn('+', `more neurons in hidden layer ${idx + 1}`, () => {
-            if (state.hiddenSizes[idx] < 48) {
-                state.hiddenSizes[idx]++;
-                renderLayerEditor();
-                freshNet();
-            }
-        });
+        const minus = mkBtn('−', `Fewer neurons in hidden layer ${idx + 1}`, () => resize(-1));
+        const plus = mkBtn('+', `More neurons in hidden layer ${idx + 1}`, () => resize(1));
+        const show = () => {
+            const n = state.hiddenSizes[idx];
+            value.textContent = String(n);
+            minus.disabled = n <= LAYER_MIN;
+            plus.disabled = n >= LAYER_MAX;
+        };
+        const resize = (by) => {
+            state.hiddenSizes[idx] += by;
+            show();
+            freshNet();
+            syncLink();
+        };
+        show();
         chip.append(label, minus, value, plus);
         box.append(chip);
     });
-    const refSizes = state.ref.meta.sizes.slice(1, -1);
-    $('load-ref').disabled = JSON.stringify(state.hiddenSizes) !== JSON.stringify(refSizes);
+    $('add-layer').disabled = state.hiddenSizes.length >= 3;
+    $('remove-layer').disabled = state.hiddenSizes.length <= 1;
+}
+
+// the 28x28 the network sees, as a png in MNIST's own convention: white ink on black
+function exportPng() {
+    const c = document.createElement('canvas');
+    c.width = 28;
+    c.height = 28;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(28, 28);
+    for (let i = 0; i < 784; i++) {
+        const v = Math.round(state.input[i] * 255);
+        img.data[i * 4] = v;
+        img.data[i * 4 + 1] = v;
+        img.data[i * 4 + 2] = v;
+        img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    c.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `digit-${$('pred').textContent}-28x28.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, 'image/png');
 }
 
 function mkBtn(text, label, fn) {
@@ -483,18 +629,11 @@ function loadUserData() {
     } catch { /* fresh start */ }
 }
 
-// keep only well-formed examples: a 0-9 label and 784 pixel values in 0..255
-function cleanExamples(list) {
-    return list.filter((e) => e && Number.isInteger(e.label) && e.label >= 0 && e.label <= 9
-        && Array.isArray(e.px) && e.px.length === 784
-        && e.px.every((v) => Number.isFinite(v) && v >= 0 && v <= 255)).slice(0, 500);
-}
-
 function saveUserData() {
     try {
         localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, examples: state.userData }));
     } catch {
-        $('data-note').textContent = 'storage full — export and trim your dataset.';
+        $('data-note').textContent = 'This browser’s storage is full, so the last change was not saved. Export your digits and delete some.';
     }
 }
 
@@ -504,7 +643,7 @@ function renderLabelPick() {
     for (let d = 0; d < 10; d++) {
         segButton(box, String(d), false, () => {
             state.pickedLabel = d;
-            $('add-example').textContent = `add drawing as “${d}”`;
+            $('add-example').textContent = `Add drawing as ${d}`;
             updateAddButton();
         });
     }
@@ -525,24 +664,30 @@ function renderGallery() {
         row.className = 'g-row';
         const label = document.createElement('span');
         label.className = 'g-label';
-        label.textContent = `${d} ×${list.length}`;
+        label.textContent = String(d);
+        label.title = `${list.length} of digit ${d}`;
         const thumbs = document.createElement('div');
         thumbs.className = 'g-thumbs';
         for (const { ex, i } of list) {
             const c = document.createElement('canvas');
             c.width = 28;
             c.height = 28;
-            c.style.width = '30px';
-            c.style.height = '30px';
             c.className = 'pix';
             const f = new Float32Array(784);
             for (let p = 0; p < 784; p++) f[p] = ex.px[p] / 255;
             drawHeat(c, f, 28, 28, { max: 1 });
-            makeClickable(c, `delete this “${d}”`, () => {
+            makeClickable(c, `Delete this ${d}`, () => {
+                const place = [...box.querySelectorAll('canvas')].indexOf(c);
                 state.userData.splice(i, 1);
+                state.order = [];
+                state.cursor = 0;
                 saveUserData();
                 renderGallery();
                 updateStatus();
+                updateStats();
+                // keep the keyboard where it was
+                const rest = box.querySelectorAll('canvas');
+                if (rest.length) rest[Math.min(place, rest.length - 1)].focus({ preventScroll: true });
             });
             thumbs.append(c);
         }
@@ -552,38 +697,38 @@ function renderGallery() {
     if (!state.userData.length) {
         const p = document.createElement('p');
         p.className = 'note';
-        p.textContent = 'no examples yet — your digits will appear here.';
+        p.textContent = `Your digits appear here once you add them. ${CLICK} one to delete it.`;
         box.append(p);
     }
 }
 
 // ---------- status ----------
 function updateStatus() {
-    const you = state.userData.length ? ` · you: ${state.userData.length} digits` : '';
+    const n = state.userData.length;
+    const you = n ? ` You have added ${n} ${n === 1 ? 'digit' : 'digits'}.` : '';
     const net = state.usingRef
-        ? `pretrained ${(state.ref.meta.testAcc * 100).toFixed(1)}%`
-        : `your net · epoch ${state.epoch}`;
-    $('net-status').textContent = `mnist 6,000 train · 1,000 test${you} · ${net}`;
+        ? `The trained network gets ${(state.ref.meta.testAcc * 100).toFixed(1)}% of the test digits right.`
+        : `This is your own network, after ${state.epoch} ${state.epoch === 1 ? 'epoch' : 'epochs'}.`;
+    $('net-status').textContent = net + you;
+    $('load-ref').disabled = state.usingRef;
 }
 
 function updateStats() {
-    const el = $('train-stats');
     const acc = accChart.series[0].data;
-    const uacc = userAccuracy();
-    el.innerHTML = '';
-    const lines = [
-        `epoch <b>${state.epoch}</b>`,
-        `last batch loss <b>${lastLoss ? lastLoss.toFixed(3) : '–'}</b>`,
-        `test accuracy <b>${acc.length ? (acc[acc.length - 1] * 100).toFixed(1) + '%' : '–'}</b>`,
+    const uacc = state.source === 'mnist' ? null : userAccuracy();     // runs every frame while training
+    const rows = [
+        ['Epochs', String(state.epoch)],
+        ['Loss on the last batch', lastLoss == null ? '–' : lastLoss.toFixed(3)],
+        ['Test accuracy', acc.length ? `${(acc[acc.length - 1] * 100).toFixed(1)}%` : '–'],
     ];
-    if (uacc != null && state.source !== 'mnist') {
-        lines.push(`your digits <b>${(uacc * 100).toFixed(0)}%</b>`);
-    }
-    for (const l of lines) {
-        const div = document.createElement('div');
-        div.innerHTML = l;
-        el.append(div);
-    }
+    if (uacc != null) rows.push(['Accuracy on your digits', `${(uacc * 100).toFixed(0)}%`]);
+    $('train-stats').replaceChildren(...rows.flatMap(([k, v]) => {
+        const dt = document.createElement('dt');
+        const dd = document.createElement('dd');
+        dt.textContent = k;
+        dd.textContent = v;
+        return [dt, dd];
+    }));
 }
 
 // ---------- wiring ----------
@@ -593,15 +738,26 @@ $('shuffle-samples').addEventListener('click', fillSamples);
 $('show-logits').addEventListener('change', () => classify());
 
 $('train').addEventListener('click', () => setPlaying(!state.playing));
-$('step-epoch').addEventListener('click', () => {
-    state.stopAtEpochEnd = true;
-    setPlaying(true);
-});
+$('step-epoch').addEventListener('click', () => setPlaying(true, true));
+$('step-batch').addEventListener('click', stepBatch);
 $('reset-net').addEventListener('click', freshNet);
-$('load-ref').addEventListener('click', buildRefNet);
+$('load-ref').addEventListener('click', () => {
+    buildRefNet();
+    renderLayerEditor();
+    syncLink();
+});
+$('pin-run').addEventListener('click', togglePin);
+$('export-png').addEventListener('click', exportPng);
+$('copy-link').addEventListener('click', () => copyLink($('copy-link'), linkHash()));
 
-$('lr').addEventListener('change', (e) => { state.lr = parseFloat(e.target.value); });
-$('batch').addEventListener('change', (e) => { state.batch = parseInt(e.target.value, 10); });
+$('lr').addEventListener('change', (e) => {
+    state.lr = parseFloat(e.target.value);
+    // the curve only reaches 2.5 steps of the old rate, so measure it again
+    probeLoss();
+    centerStep();
+    syncLink();
+});
+$('batch').addEventListener('change', (e) => { state.batch = parseInt(e.target.value, 10); syncLink(); });
 $('source').addEventListener('change', (e) => {
     state.source = e.target.value;
     state.order = [];
@@ -614,6 +770,7 @@ $('add-layer').addEventListener('click', () => {
         state.hiddenSizes.push(8);
         renderLayerEditor();
         freshNet();
+        syncLink();
     }
 });
 $('remove-layer').addEventListener('click', () => {
@@ -621,45 +778,45 @@ $('remove-layer').addEventListener('click', () => {
         state.hiddenSizes.pop();
         renderLayerEditor();
         freshNet();
+        syncLink();
     }
+});
+
+bindKeys({
+    t: () => $('train').click(),
+    e: () => $('step-epoch').click(),
+    b: () => $('step-batch').click(),
+    p: () => $('replay-bp').click(),
+    c: () => draw.clear(),
 });
 
 $('replay-bp').addEventListener('click', () => {
     if (!state.net.lastGrads) {
-        $('data-note').textContent = '';
-        alertNote('train at least one batch first — there are no gradients yet.');
+        $('train-note').textContent = 'There are no gradients to replay yet. Train at least one batch first.';
         return;
     }
     pipeline.startBackprop();
+    // the diagram is a long way up from this button
+    $('pipeline').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 });
 
-function alertNote(msg) {
-    $('arch-note').textContent = msg;
-    setTimeout(() => { $('arch-note').textContent = 'editing the architecture resets to fresh random weights.'; }, 3200);
-}
-
-$('bowl-lr').addEventListener('input', (e) => {
-    const f = e.target.value / 100;
-    const v = f * state.lr * 2.5;
-    e.target.dataset.value = String(v);
-    $('bowl-lr-out').textContent = v.toFixed(2);
-    drawBowl();
-});
+$('bowl-lr').addEventListener('input', drawBowl);
 
 $('add-example').addEventListener('click', () => {
     if (state.pickedLabel == null || dataDraw.empty) return;
-    const processed = preprocessDrawing(dataDraw.value);
+    const processed = dataDraw.input;
     const px = new Array(784);
     for (let p = 0; p < 784; p++) px[p] = Math.round(processed[p] * 255);
-    if (state.userData.length >= 500) {
-        $('data-note').textContent = 'capped at 500 examples — delete some first.';
+    if (state.userData.length >= MAX_EXAMPLES) {
+        $('data-note').textContent = `${MAX_EXAMPLES} digits is the most this page keeps. Delete some first.`;
         return;
     }
     state.userData.push({ label: state.pickedLabel, px });
+    $('data-note').textContent = `Added ${aDigit(state.pickedLabel)}. You have ${state.userData.length} in total.`;
     saveUserData();
     renderGallery();
     updateStatus();
-    $('data-note').textContent = `added a “${state.pickedLabel}” — ${state.userData.length} total. Draw the next one!`;
+    updateStats();
     dataDraw.clear();
 });
 
@@ -672,21 +829,24 @@ $('clear-data').addEventListener('click', (e) => {
     const btn = e.currentTarget;
     if (!state.userData.length) return;
     if (!confirmTimer) {
-        btn.textContent = `delete all ${state.userData.length}? click again`;
+        btn.textContent = `Press again to delete all ${state.userData.length}`;
         confirmTimer = setTimeout(() => {
             confirmTimer = 0;
-            btn.textContent = 'delete all';
+            btn.textContent = 'Delete all';
         }, 3000);
         return;
     }
     clearTimeout(confirmTimer);
     confirmTimer = 0;
-    btn.textContent = 'delete all';
+    btn.textContent = 'Delete all';
     state.userData = [];
+    state.order = [];
+    state.cursor = 0;
+    $('data-note').textContent = 'All your digits are deleted.';
     saveUserData();
     renderGallery();
     updateStatus();
-    $('data-note').textContent = 'dataset deleted.';
+    updateStats();
 });
 
 $('export-data').addEventListener('click', () => {
@@ -694,7 +854,7 @@ $('export-data').addEventListener('click', () => {
     io.hidden = false;
     io.value = JSON.stringify({ v: 1, examples: state.userData });
     io.select();
-    $('data-note').textContent = 'copy this JSON somewhere safe.';
+    $('data-note').textContent = 'Copy this text and keep it somewhere. Import reads it back.';
 });
 
 $('import-data').addEventListener('click', () => {
@@ -702,24 +862,39 @@ $('import-data').addEventListener('click', () => {
     if (io.hidden) {
         io.hidden = false;
         io.value = '';
-        io.placeholder = 'paste exported JSON here, then press import again';
+        io.placeholder = 'Paste exported digits here, then press Import again';
+        io.focus();
         return;
     }
     try {
         const parsed = JSON.parse(io.value);
         if (!Array.isArray(parsed.examples)) throw new Error('bad shape');
-        const clean = cleanExamples(parsed.examples);
-        const skipped = parsed.examples.length - clean.length;
-        state.userData = clean;
+        const { examples, added, same, skipped } = addExamples(state.userData, parsed.examples);
+        state.userData = examples;
+        state.order = [];
+        state.cursor = 0;
+        io.hidden = true;
+        $('data-note').textContent = `Added ${added} ${added === 1 ? 'digit' : 'digits'}. You have ${examples.length} in total.`
+            + (same > 0 ? ` ${same} ${same === 1 ? 'was' : 'were'} here already.` : '')
+            + (skipped > 0 ? ` Skipped ${skipped} that were damaged or over the limit of ${MAX_EXAMPLES}.` : '');
         saveUserData();
         renderGallery();
         updateStatus();
-        io.hidden = true;
-        $('data-note').textContent = `imported ${state.userData.length} examples`
-            + (skipped > 0 ? ` (skipped ${skipped} that were malformed or over the 500 cap).` : '.');
+        updateStats();
     } catch {
-        $('data-note').textContent = 'could not parse that JSON.';
+        $('data-note').textContent = 'That text is not an export from this page.';
     }
 });
 
-window.addEventListener('resize', () => pipeline.draw());
+
+// a theme switch repaints every canvas in the new palette
+onThemeChange(() => {
+    if (!state.net) return;
+    repaintHeatmaps();
+    draw.render();
+    dataDraw.render();
+    lossChart.draw();
+    accChart.draw();
+    drawBowl();
+    pipeline.draw();
+});

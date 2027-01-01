@@ -1,235 +1,141 @@
-/* CNN page — stage lanes of kernels and feature maps. */
+/* Convnet page: every layer is a row, and column k is always kernel k. */
 
-.input-panel { width: 268px; flex-shrink: 0; }
-
-#draw {
-    width: 224px;
-    height: 224px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    cursor: crosshair;
-}
-
-.preview-row { display: flex; gap: 10px; align-items: flex-start; }
-
-#preview { border: 1px solid var(--border); border-radius: 6px; flex-shrink: 0; }
-
-.stages-panel { flex: 1; min-width: 0; }
-
-.shape-note {
-    text-transform: none;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    margin-left: 10px;
-    font-size: 11px;
-}
-
-.stage-block {
+.run {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr) 210px;
+    gap: 32px;
     border-top: 1px solid var(--border);
-    padding-top: 10px;
-    margin-top: 12px;
+    padding: 20px 0 32px;
 }
 
-.stage-block:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.preview-row { display: flex; gap: 14px; align-items: flex-start; }
+.preview-row .note { margin: 0; }
+#preview { flex-shrink: 0; width: 86px; height: 86px; }
 
-.stage-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 7px;
-}
-
-.stage-head.sub { margin-top: 8px; }
-
-.stage-name {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-}
-
-.note-inline { font-size: 11px; color: var(--faint); }
-
-.k-row, .m-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-}
-
-.k-row canvas, .m-row canvas {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-}
-
-.m-row canvas { cursor: crosshair; }
-
-.toggle-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin: 12px 0 10px;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    cursor: pointer;
-}
-
-.toggle-row input { accent-color: var(--text-bright); }
-
-.toggle-row em { color: var(--text-bright); font-style: normal; }
-
-.flat-strip {
-    width: 100%;
-    height: 10px;
-    margin-top: 8px;
-    border: 1px solid var(--border);
-    border-radius: 3px;
-}
-
-/* ---------- feature-map inspector ---------- */
-
-.fm-inspector {
+.stage {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 18px;
+    margin-top: 16px;
     border-top: 1px solid var(--border);
-    margin-top: 14px;
-    padding-top: 10px;
+    padding-top: 14px;
 }
 
-.fm-inspector[hidden] { display: none; }
+.stage.joined { border-top: 0; margin-top: 0; padding-top: 12px; }
+.panel .stage h3 { margin: 0; }
+.stage p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
-.insp-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 9px;
-}
+.k-row, .m-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.k-row canvas, .m-row canvas { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--border-strong); }
+/* a kernel is drawn small, above the left edge of the map it makes */
+.k-row canvas { width: 62%; }
+.m-row canvas { cursor: pointer; }
+@media (hover: hover) { .m-row canvas:hover { border-color: var(--mark); } }
+.m-row canvas.is-open { outline: 2px solid var(--mark); outline-offset: 0; }
 
-.insp-body {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    flex-wrap: wrap;
-}
+.flat-strip { width: 100%; height: 14px; margin-top: 10px; border: 1px solid var(--border-strong); }
 
-.insp-canvas {
-    width: 168px;
-    height: 168px;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    background: var(--bg);
-    flex-shrink: 0;
-}
+.fm-inspector { display: flex; gap: 22px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+#insp-map { flex-shrink: 0; width: 210px; height: 210px; }
+.fm-inspector h3 { margin: 0 0 8px; }
+.fm-inspector .mini-btn { margin-top: 12px; }
+.insp-kernel { display: flex; gap: 10px; align-items: center; font-size: 14px; line-height: 1.4; }
+.insp-kernel canvas { width: 54px; height: 54px; }
 
-.insp-kernel {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: center;
-    flex-shrink: 0;
-}
+/* ---------- one kernel at work ---------- */
 
-.insp-kernel[hidden] { display: none; }
+.scan-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr) 252px; gap: 36px; align-items: center; max-width: 1010px; }
+.scan-grid figure, .play-grid figure { margin: 0; }
+#scan-input, #scan-map, #play-out { width: 100%; height: auto; aspect-ratio: 1; }
 
-.insp-kernel canvas {
-    width: 84px;
-    height: 84px;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-}
+.scan-mid h3 { margin-bottom: 10px; }
 
-.insp-body .note { flex: 1; min-width: 160px; margin: 0; }
+.arith { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px; line-height: 1.4; }
+.arith td { border: 1px solid var(--border-strong); padding: 9px 4px; text-align: center; color: var(--muted); }
+.arith b { display: block; color: var(--text-bright); font-weight: 700; }
+.arith b.pos { color: var(--ok); }
+.arith b.neg { color: var(--err); }
+#arith-sum { min-height: 3.2em; }
 
-.output-panel { width: 250px; flex-shrink: 0; }
-
-.pred {
-    font-family: var(--display);
-    font-weight: 700;
-    font-size: 84px;
-    line-height: 1;
-    text-align: center;
-    color: var(--text-bright);
-    margin: 6px 0 14px;
-}
-
-/* ---------- scan mode ---------- */
-
-.scan-panel { flex: 1.4; }
-.play-panel { flex: 1; }
-
-.scan-grid {
+.scan-controls {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 18px;
-    align-items: start;
+    grid-template-columns: auto auto 150px minmax(0, 1fr);
+    gap: 12px 28px;
+    align-items: end;
+    max-width: 1010px;
+    margin-top: 18px;
 }
 
-#scan-input, #scan-map, #play-out {
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg);
-}
+.scan-controls .field, .scan-controls .btn-row { margin: 0; }
+.scan-controls .field input { height: 34px; }
 
-.k-pick-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.k-pick { display: flex; gap: 6px; }
+.k-pick canvas { width: 34px; height: 34px; border: 1px solid var(--border-strong); cursor: pointer; }
+.k-pick canvas.is-active { outline: 2px solid var(--text-bright); outline-offset: 1px; }
 
-.k-pick-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+/* ---------- your own kernel ---------- */
 
-#scan-kernel-pick canvas {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    cursor: pointer;
-}
+.play-grid { display: grid; grid-template-columns: 222px minmax(0, 1fr) 252px; gap: 36px; max-width: 1010px; }
 
-#scan-kernel-pick canvas.is-active { border-color: var(--text-bright); }
-
-.arith {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    line-height: 1.55;
-    color: var(--muted);
-    white-space: pre;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    min-height: 130px;
-}
-
-.arith b { color: var(--text-bright); font-weight: 500; }
-
-.scan-speed { width: 130px; margin: 0 0 0 auto; }
-
-.scan-scrub { margin-top: 12px; }
-
-.scan-scrub .field-k { display: flex; gap: 8px; }
-
-/* ---------- kernel playground ---------- */
-
-.play-grid {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 18px;
-}
-
-.kernel-edit {
-    display: grid;
-    grid-template-columns: repeat(3, 56px);
-    gap: 6px;
-}
+.kernel-edit { display: grid; grid-template-columns: repeat(3, 1fr); padding: 1px 0 0 1px; }
 
 .kernel-edit input {
-    width: 56px;
-    padding: 8px 4px;
-    font-family: var(--mono);
-    font-size: 12px;
-    text-align: center;
-    color: var(--text-bright);
-    background: var(--surface-2);
+    width: calc(100% + 1px);
+    height: 64px;
+    margin: -1px 0 0 -1px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text-bright);
+    font: 17px/1 var(--mono);
+    text-align: center;
 }
 
-@media (max-width: 980px) {
-    .input-panel, .output-panel { width: 100%; }
-    .scan-grid, .play-grid { grid-template-columns: 1fr; }
+.kernel-edit input:focus-visible { position: relative; outline-offset: -2px; }
+
+@media (max-width: 1100px) {
+    .run { grid-template-columns: 250px minmax(0, 1fr); }
+    .output-panel { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 0 32px; align-items: center; }
+    .output-panel h2, .output-panel .note { grid-column: 1 / -1; }
+    .stage { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .scan-controls { grid-template-columns: auto auto; justify-content: start; }
+    .scan-scrub { grid-column: 1 / -1; min-width: 280px; }
+}
+
+@media (max-width: 860px) {
+    .scan-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+    .scan-mid { grid-column: 1 / -1; grid-row: 2; }
+    .play-grid { grid-template-columns: 222px minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+    .run { grid-template-columns: minmax(0, 1fr); }
+    .output-panel { order: 1; }
+    .stages-panel { order: 2; }
+    .k-row, .m-row { gap: 4px; }
+    .scan-grid { gap: 14px; }
+    .scan-controls { grid-template-columns: minmax(0, 1fr); }
+    .k-pick { justify-content: space-between; gap: 4px; }
+    .play-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .fm-inspector { flex-wrap: wrap; }
+}
+
+@media (pointer: coarse) {
+    .scan-controls .field input { height: 44px; }
+    .k-pick { display: grid; grid-template-columns: repeat(8, 44px); gap: 6px 1px; justify-content: start; }
+    .k-pick canvas { width: 44px; height: 44px; }
+    .k-pick canvas.is-active { outline-offset: -2px; }
+    #insp-map { touch-action: none; }
+    .insp-field { width: 86px; margin: 0; }
+    .insp-field canvas { width: 86px; height: 86px; }
+}
+/* eight maps next to each other take all the width a phone has */
+@media (pointer: coarse) and (max-width: 760px) {
+    .k-row, .m-row { gap: 1px; }
+    .fm-inspector { gap: 16px; }
+    .insp-field { flex: 1; }
+}
+@media (pointer: coarse) and (max-width: 389px) {
+    .k-pick { grid-template-columns: repeat(4, 44px); gap: 6px; }
+    #insp-map { width: 180px; height: 180px; }
 }

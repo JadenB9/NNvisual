@@ -3,7 +3,7 @@ import { makeSchedule } from '../engine/diffusion.js';
 // img2img: the same DDIM sampler as createSampler in js/engine/diffusion.js,
 // except the trajectory starts at t = tStart from a supplied noised image
 // instead of at t = T from pure noise. The per-step update below is a faithful
-// copy of the engine's — if that one changes, this must change with it.
+// copy of the engine's: if that one changes, this must change with it.
 export function createImageSampler(predict, { T = 200, tStart = 120, steps = 30, classIdx = 0, guidance = 2, xStart = null }) {
     const alphaBar = makeSchedule(T);
     const x = xStart ? xStart.slice() : new Float32Array(784);

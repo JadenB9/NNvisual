@@ -2,178 +2,204 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Image generation — NNvisual</title>
-<meta name="description" content="Watch a real diffusion model destroy digits with noise and grow new ones back out of it, then drag through an autoencoder's 2-D latent space — all running live.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230e1011'/><circle cx='4' cy='8' r='1.6' fill='%23eeebe3'/><circle cx='12' cy='4.5' r='1.6' fill='%236a9955'/><circle cx='12' cy='11.5' r='1.6' fill='%23c25b4e'/><path d='M5.5 8 10.5 5M5.5 8 10.5 11' stroke='%235f5c55' stroke-width='1'/></svg>">
-<link rel="stylesheet" href="./css/base.css">
-<link rel="stylesheet" href="./css/demo.css">
-<link rel="stylesheet" href="./css/diffusion.css">
+<meta name="theme-color" content="#181a1b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f1ef" media="(prefers-color-scheme: light)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<title>NNvisual: image generation</title>
+<meta name="description" content="Watch a small diffusion model grow handwritten digits out of noise step by step, start it from your own drawing, or explore the two-number latent space of an autoencoder.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
+<script src="./js/theme-boot.js?v=10"></script>
+<link rel="stylesheet" href="./css/icons.css?v=10">
+<link rel="stylesheet" href="./css/base.css?v=10">
+<link rel="stylesheet" href="./css/demo.css?v=10">
+<link rel="stylesheet" href="./css/diffusion.css?v=10">
+<!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
+<link rel="preload" href="./data/weights/diffusion-ref.bin" as="fetch" crossorigin>
+<link rel="preload" href="./data/weights/ae-ref.bin" as="fetch" crossorigin>
+<link rel="preload" href="./data/mnist-test.bin.gz" as="fetch" crossorigin>
+<link rel="modulepreload" href="./js/engine/diffusion.js">
+<link rel="modulepreload" href="./js/engine/f16.js">
+<link rel="modulepreload" href="./js/engine/mlp.js">
+<link rel="modulepreload" href="./js/engine/mnist.js">
+<link rel="modulepreload" href="./js/engine/rng.js">
+<link rel="modulepreload" href="./js/engine/tensor.js">
+<link rel="modulepreload" href="./js/engine/weights.js">
+<link rel="modulepreload" href="./js/pages/diffusion-i2i.js?v=10">
+<link rel="modulepreload" href="./js/ui/controls.js?v=10">
+<link rel="modulepreload" href="./js/ui/drawbox.js?v=10">
+<link rel="modulepreload" href="./js/ui/heat.js?v=10">
+<link rel="modulepreload" href="./js/ui/keys.js?v=10">
+<link rel="modulepreload" href="./js/ui/theme.js?v=10">
+<link rel="modulepreload" href="./js/ui/plot.js?v=10">
+<link rel="modulepreload" href="./js/ui/inputpanel.js?v=10">
+<link rel="modulepreload" href="./js/ui/link.js?v=10">
 </head>
 <body>
 
-<header class="topbar">
-    <a class="brand" href="./index.html">
-        <span class="logo" aria-hidden="true"></span>
-        <span class="brand-name">NNvisual</span>
-    </a>
-    <span class="page-chip">image generation &middot; diffusion + latent space</span>
-    <div id="net-status">loading&hellip;</div>
+<header class="site">
+    <a class="name" href="./index.html">NNvisual</a>
+    <nav aria-label="Networks">
+        <a href="./mlp.html">MLP</a>
+        <a href="./cnn.html">CNN</a>
+        <a href="./transformer.html">Transformer</a>
+        <a href="./diffusion.html" aria-current="page">Diffusion</a>
+    </nav>
+    <a class="out" href="https://j4den.com/">j4den.com</a>
+    <button class="theme-btn" id="theme-toggle" type="button">Light</button>
 </header>
 
 <div class="load-overlay" id="loader">
-    <span id="load-text">fetching models&hellip;</span>
+    <span id="load-text">Loading digits and models</span>
     <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
 </div>
 
-<main class="demo">
-    <div class="row">
-        <section class="panel guide" aria-label="how this demo flows">
-            <ol class="flow">
-                <li><b>1 &middot; the schedule</b> a fixed recipe fades an image into noise a little at a time, until step 200 leaves nothing of the original behind.</li>
-                <li><b>2 &middot; the denoiser</b> the model gets a noisy image at <em>any</em> level and answers one question: what clean image is hiding in there? That guess is all it does.</li>
-                <li><b>3 &middot; stepping</b> move a little toward that guess, re-noise slightly less, ask again. Thirty rounds of that grows a digit out of pure static.</li>
-                <li><b>4 &middot; steering</b> guidance amplifies the gap between the digit you asked for and "any digit at all". The <em>latent space</em> tab takes the other route: an encoder squeezes 784 pixels into 2 numbers a decoder rebuilds from.</li>
-            </ol>
-        </section>
+<main class="page">
+    <div class="title">
+        <div>
+            <h1>Image generation</h1>
+            <p class="model">Diffusion model and latent space</p>
+            <p id="net-status"></p>
+        </div>
+        <p class="abstract">A diffusion model learns to undo noise. A fixed schedule fades an image into static over 200 steps, and the model is trained to look at any point along the way and guess the clean image underneath. To make a new digit it starts from pure noise, moves a little toward its guess, and guesses again. The second tab shows another way to make images: an encoder squeezes 784 pixels into two numbers, and a decoder rebuilds a digit from them.</p>
     </div>
 
-    <div class="row tab-row" role="tablist" aria-label="demo">
-        <button class="seg-btn is-active" data-tab="diffusion" type="button" role="tab" id="tab-btn-diffusion" aria-controls="tab-diffusion" aria-selected="true">diffusion</button>
-        <button class="seg-btn" data-tab="latent" type="button" role="tab" id="tab-btn-latent" aria-controls="tab-latent" aria-selected="false">latent space — the encoder</button>
+    <div class="tab-row" role="tablist" aria-label="Models">
+        <button class="seg-btn is-active" data-tab="diffusion" type="button" role="tab" id="tab-btn-diffusion" aria-controls="tab-diffusion" aria-selected="true">Diffusion</button>
+        <button class="seg-btn" data-tab="latent" type="button" role="tab" id="tab-btn-latent" aria-controls="tab-latent" aria-selected="false" tabindex="-1">Latent space</button>
     </div>
 
     <div class="tab-page" id="tab-diffusion" role="tabpanel" aria-labelledby="tab-btn-diffusion">
-        <div class="row">
+        <div class="two">
             <section class="panel fwd-panel">
-                <h2>forward — noise destroys an image</h2>
-                <div class="fwd-src">
-                    <div class="thumb-strip" id="fwd-samples"></div>
+                <h2>Adding noise</h2>
+                <div class="digits" id="fwd-samples"></div>
+                <div class="pair">
+                    <figure><canvas id="fwd-x0" class="pix plot" width="140" height="140" role="img" aria-label="The clean digit"></canvas><figcaption><i>x</i><sub>0</sub>, the clean digit</figcaption></figure>
+                    <figure><canvas id="fwd-xt" class="pix plot" width="140" height="140" role="img" aria-label="The digit with noise added"></canvas><figcaption><i>x<sub>t</sub></i>, after <i>t</i> steps</figcaption></figure>
                 </div>
-                <div class="fwd-canvases">
-                    <div class="cap-col"><canvas id="fwd-x0" class="pix" width="140" height="140"></canvas><span>x&#8320; — clean</span></div>
-                    <span class="fwd-arrow">&rarr;</span>
-                    <div class="cap-col"><canvas id="fwd-xt" class="pix" width="140" height="140"></canvas><span>x<sub>t</sub> — noised</span></div>
-                </div>
-                <label class="field"><span class="field-k">t = <span class="field-v" id="fwd-t-out">0</span> of 200</span>
+                <label class="field"><span class="field-k"><span>Step <i>t</i></span> <span class="field-v"><span id="fwd-t-out">0</span> of 200</span></span>
                     <input type="range" id="fwd-t" min="0" max="200" value="0">
                 </label>
-                <div class="arith" id="fwd-math"></div>
-                <canvas id="schedule" width="360" height="120"></canvas>
-                <p class="note">the noise schedule &alpha;&#772;<sub>t</sub>: the fraction of the original image still standing at each step. Drag t and watch the digit dissolve. Training shows the model images from every point on this curve, which is why it can be asked to denoise at any level later.</p>
+                <p class="math" id="fwd-math"></p>
+                <canvas id="schedule" role="img" aria-label="The noise schedule: how much of the image is left at each step"></canvas>
+                <p class="note">The schedule, <i>ᾱ</i>, is how much of the original image is left. The model was trained on images from everywhere along this curve, so it can take the noise out at any level.</p>
             </section>
 
             <section class="panel rev-panel">
-                <h2>reverse — a real model grows a digit out of noise</h2>
-                <div class="rev-controls">
-                    <div class="btn-row" id="class-pick" role="group" aria-label="digit to generate"></div>
-                    <div class="rev-opts">
-                        <label class="field"><span class="field-k">steps</span>
-                            <select id="rev-steps"><option>15</option><option selected>30</option><option>50</option></select>
-                        </label>
-                        <label class="field" id="guide-field"><span class="field-k">guidance <span class="field-v" id="guide-out">2.0</span></span>
-                            <input type="range" id="guide" min="0" max="4" step="0.5" value="2">
-                        </label>
-                        <label class="field"><span class="field-k">seed <span class="field-v" id="seed-out">7</span></span>
-                            <input type="range" id="seed" min="1" max="99" value="7">
-                        </label>
-                        <label class="field"><span class="field-k">speed <span class="field-v" id="speed-out">90</span> ms/step</span>
-                            <input type="range" id="rev-speed" min="40" max="300" step="10" value="90">
-                        </label>
-                    </div>
-                    <p class="note" id="any-note" hidden>&ldquo;any&rdquo; <em>is</em> the null class &mdash; the same one guidance normally contrasts against. Asking it to push away from itself leaves no direction, so the slider is off.</p>
-                    <div class="btn-row">
-                        <button class="run-btn" id="generate">generate</button>
-                        <button class="mini-btn" id="rev-step">step</button>
-                        <button class="mini-btn" id="grid-run">3&times;3 grid</button>
-                        <button class="mini-btn" id="copy-link" title="copy a link that reopens this page with the same digit, seed, steps and guidance">copy link</button>
-                    </div>
+                <h2>Growing a digit out of noise</h2>
+                <div class="pick">
+                    <span class="field-k">Digit</span>
+                    <div class="seg" id="class-pick" role="group" aria-label="Digit to generate"></div>
+                </div>
+                <div class="rev-opts">
+                    <label class="field"><span class="field-k">Steps</span>
+                        <select id="rev-steps"><option>15</option><option selected>30</option><option>50</option></select>
+                    </label>
+                    <label class="field" id="guide-field"><span class="field-k">Guidance <span class="field-v" id="guide-out">2.0</span></span>
+                        <input type="range" id="guide" min="0" max="4" step="0.5" value="2">
+                    </label>
+                    <label class="field"><span class="field-k">Seed <span class="field-v" id="seed-out">7</span></span>
+                        <input type="range" id="seed" min="1" max="99" value="7">
+                    </label>
+                    <label class="field"><span class="field-k">Time per step <span class="field-v"><span id="speed-out">90</span> ms</span></span>
+                        <input type="range" id="rev-speed" min="40" max="300" step="10" value="90">
+                    </label>
+                </div>
+                <p class="note" id="any-note" hidden>Guidance works by pushing away from “any digit”. With “any” picked there is nothing to push away from, so it is off.</p>
+                <div class="btn-row">
+                    <button data-icon="play" class="run-btn" id="generate" type="button">Generate</button>
+                    <button data-icon="right" class="mini-btn" id="rev-step" type="button">Step</button>
+                    <button data-icon="grid" class="mini-btn" id="grid-run" type="button">Nine seeds</button>
+                    <button data-icon="link" class="mini-btn" id="copy-link" type="button" title="Copy a link that grows this same digit: same seed, steps and guidance">Copy link to this digit</button>
+                </div>
+                <p class="note keys"><kbd>G</kbd> generate, <kbd>S</kbd> step, <kbd>X</kbd> nine seeds</p>
+
+                <div class="rev-canvases">
+                    <figure><canvas id="rev-xt" class="pix plot" width="224" height="224" role="img" aria-label="The image at this step"></canvas><figcaption id="rev-cap"></figcaption></figure>
+                    <figure><canvas id="rev-x0" class="pix plot" width="168" height="168" role="img" aria-label="The model’s guess at the clean digit"></canvas><figcaption><i>x̂</i><sub>0</sub>, what the model thinks is underneath</figcaption></figure>
+                    <figure><canvas id="rev-eps" class="pix plot" width="168" height="168" role="img" aria-label="The noise implied by that guess"></canvas><figcaption><i>ε̂</i>, the rest, which it takes for noise</figcaption></figure>
+                </div>
+                <div class="film" id="film" tabindex="0" role="group" aria-label="The steps so far. Use the arrow keys to go through them."></div>
+                <p class="note">Every small image is one step. <span class="by-mouse">Point at</span><span class="by-touch">Tap</span> one to go back to it. Late in a run <i>ε̂</i> starts to look like the digit’s outline, because only the edges are still in doubt.</p>
+
+                <div class="grid-wrap" id="grid-wrap" hidden>
+                    <div class="grid-out" id="grid"></div>
+                    <p class="note" id="grid-note"></p>
                 </div>
 
                 <div class="img2img">
-                    <div class="i2i-draw">
-                        <canvas id="rev-draw" class="pix" width="112" height="112" role="img" aria-label="drawing pad — draw a digit with a mouse, finger or pen"></canvas>
-                        <span class="i2i-cap">start from your drawing</span>
+                    <h3>Start from your own drawing</h3>
+                    <div>
+                        <canvas id="rev-draw" class="pix plot draw-pad" width="168" height="168" role="img" aria-label="Drawing pad. Draw a digit with a mouse, finger or pen."></canvas>
                         <div class="btn-row">
-                            <button class="mini-btn" id="rev-draw-clear">clear</button>
-                            <button class="mini-btn" id="rev-draw-undo">undo</button>
+                            <button data-icon="eraser" class="mini-btn" id="rev-draw-clear" type="button">Clear</button>
+                            <button data-icon="undo" class="mini-btn" id="rev-draw-undo" type="button">Undo</button>
                         </div>
-                        <div class="btn-row" id="rev-brush" aria-label="brush thickness"></div>
+                        <div class="btn-row seg" id="rev-brush" aria-label="Brush thickness"></div>
                     </div>
-                    <div class="i2i-side">
-                        <label class="field"><span class="field-k">strength <span class="field-v" id="strength-out">0.60</span></span>
+                    <div>
+                        <label class="field"><span class="field-k">Strength <span class="field-v" id="strength-out">0.60</span></span>
                             <input type="range" id="strength" min="0.25" max="0.95" step="0.05" value="0.6">
                         </label>
-                        <div class="arith" id="i2i-math">draw something to start from it</div>
-                        <p class="note">leave the box empty and sampling starts from pure noise at t=200. Sketch in it and generate instead noises <em>your</em> drawing to t = strength&times;200 and denoises down from there &mdash; less noise means fewer steps to overwrite you, so more of your shape survives. This is exactly what img2img is.</p>
+                        <p class="math" id="i2i-math"></p>
+                        <p class="note">Draw something and Generate adds noise to it up to step <i>t</i> = strength × 200, then takes the noise back out. Less noise leaves fewer steps to paint over you, so more of your shape survives. With the box empty it starts from pure noise.</p>
                     </div>
                 </div>
-                <div class="rev-canvases">
-                    <div class="cap-col big"><canvas id="rev-xt" class="pix" width="168" height="168"></canvas><span id="rev-cap">x<sub>t</sub> — start from pure noise</span></div>
-                    <div class="cap-col"><canvas id="rev-x0" class="pix" width="112" height="112"></canvas><span>x&#770;&#8320; — the model's belief</span></div>
-                    <div class="cap-col"><canvas id="rev-eps" class="pix" width="112" height="112"></canvas><span>&epsilon;&#770; — noise it will remove</span></div>
-                </div>
-                <div class="film" id="film" tabindex="0" aria-label="denoising steps — use the arrow keys to step through them"></div>
-                <div class="grid-wrap" id="grid-wrap" hidden>
-                    <div class="grid-out" id="grid"></div>
-                    <p class="note" id="grid-note">nine runs of the same settings, seeds only one apart. Same model, same class, same guidance &mdash; the entire difference between these digits is which noise they started from.</p>
-                </div>
-                <p class="note">every frame in the strip is one real DDIM step: the network looks at x<sub>t</sub>, predicts the clean image behind it, and the sampler steps partway there. Hover any frame to scrub back to it. &epsilon;&#770; is what that belief implies is noise &mdash; late in a run it stops looking like static and starts looking like the digit's outline, because by then the model is mostly arguing about edges.</p>
             </section>
         </div>
     </div>
 
     <div class="tab-page" id="tab-latent" role="tabpanel" aria-labelledby="tab-btn-latent" hidden>
-        <div class="row">
-            <section class="panel enc-panel">
-                <h2>encode — 784 pixels &rarr; 2 numbers</h2>
-                <canvas id="lat-draw" class="pix" width="168" height="168" role="img" aria-label="drawing pad — draw a digit with a mouse, finger or pen"></canvas>
+        <div class="three">
+            <section class="panel">
+                <h2>784 pixels to 2 numbers</h2>
+                <canvas id="lat-draw" class="pix plot draw-pad" width="224" height="224" role="img" aria-label="Drawing pad. Draw a digit with a mouse, finger or pen."></canvas>
                 <div class="btn-row">
-                    <button class="mini-btn" id="lat-clear">clear</button>
-                    <button class="mini-btn" id="lat-undo">undo</button>
+                    <button data-icon="eraser" class="mini-btn" id="lat-clear" type="button">Clear</button>
+                    <button data-icon="undo" class="mini-btn" id="lat-undo" type="button">Undo</button>
                 </div>
-                <div class="btn-row" id="lat-brush" aria-label="brush thickness"></div>
-                <div class="thumb-strip" id="lat-samples"></div>
-                <button class="mini-btn" id="lat-shuffle">shuffle</button>
-                <div class="arith" id="lat-z">z = ( &ndash; , &ndash; )</div>
+                <div class="btn-row seg" id="lat-brush" aria-label="Brush thickness"></div>
+                <h3>Or load a test digit</h3>
+                <div class="digits" id="lat-samples"></div>
+                <div class="btn-row"><button data-icon="shuffle" class="mini-btn" id="lat-shuffle" type="button">Other digits</button></div>
+                <p class="math" id="lat-z"></p>
                 <div class="recon-row">
-                    <div class="cap-col"><canvas id="lat-recon" class="pix" width="112" height="112"></canvas><span>decoder(encoder(you))</span></div>
-                    <div class="recon-info">
-                        <div class="arith" id="recon-mse">recon mse &ndash;</div>
-                    </div>
+                    <canvas id="lat-recon" class="pix plot" width="112" height="112" role="img" aria-label="Your drawing after going through both networks"></canvas>
+                    <p class="note"><span id="recon-mse"></span></p>
                 </div>
-                <p class="note">the encoder [784&rarr;256&rarr;64&rarr;2] squeezes your drawing to a single point, and the decoder rebuilds an image from just those two numbers. The round trip above updates as you draw; the error is the average squared difference, per pixel, between what you drew and what came back. Watch it climb when you add a detail two numbers can't hold.</p>
+                <p class="note">The encoder (784-256-64-2) turns your drawing into one point, and the decoder rebuilds an image from it. The error grows when you add a detail that two numbers can’t hold.</p>
             </section>
 
-            <section class="panel map-panel">
-                <h2>the latent plane — 1,000 real digits, encoded live at load</h2>
-                <canvas id="lat-map" width="560" height="560" tabindex="0" aria-label="the latent plane — drag, or use the arrow keys, to move the decoded point"></canvas>
-                <p class="note">colored by true label. <b>Drag anywhere</b> (or focus it and use the arrow keys) — the decoder renders the digit living at your cursor. Your drawing appears as the white ring.</p>
+            <section class="panel">
+                <h2>The latent plane</h2>
+                <canvas id="lat-map" tabindex="0" role="img" aria-label="The latent plane. Drag, or use the arrow keys, to move the decoded point."></canvas>
+                <p class="note">Each dot is one of 1,000 test digits, encoded when the page loaded and colored by what it is. Drag anywhere<span class="by-mouse">, or use the arrow keys,</span> and the decoder draws the digit that lives at the ring. Your own drawing moves the ring too.</p>
             </section>
 
-            <section class="panel dec-panel">
-                <h2>decode — 2 numbers &rarr; an image</h2>
-                <canvas id="lat-out" class="pix" width="168" height="168"></canvas>
-                <div class="arith" id="dec-z"></div>
-                <h3>interpolate</h3>
+            <section class="panel">
+                <h2>2 numbers to an image</h2>
+                <canvas id="lat-out" class="pix plot" width="224" height="224" role="img" aria-label="The digit decoded from the ring’s position"></canvas>
+                <p class="math" id="dec-z"></p>
+                <h3>Walk between two points</h3>
                 <div class="btn-row">
-                    <button class="mini-btn" id="set-a">A = current</button>
-                    <button class="mini-btn" id="set-b">B = current</button>
+                    <button class="mini-btn" id="set-a" type="button">Set A here</button>
+                    <button class="mini-btn" id="set-b" type="button">Set B here</button>
                 </div>
-                <label class="field"><span class="field-k">A &rarr; B</span>
-                    <input type="range" id="lerp" min="0" max="100" value="50">
+                <label class="field" id="lerp-field"><span class="field-k"><span>A</span> <span>B</span></span>
+                    <input type="range" id="lerp" min="0" max="100" value="50" aria-label="Position between A and B" disabled>
                 </label>
-                <p class="note">set A and B anywhere, then walk the straight line between them. Nothing was trained on the points in the middle, yet every one of them decodes to a plausible digit &mdash; the space between the examples got filled in for free.</p>
+                <p class="note" id="lerp-note"></p>
             </section>
         </div>
     </div>
 </main>
 
 <footer class="foot">
-    <span>real denoiser &middot; real bottleneck &middot; <a href="./index.html">all networks</a> &middot; <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">source</a></span>
+    <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>. <a href="https://j4den.com/terms">Terms</a> and <a href="https://j4den.com/privacy">privacy</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/diffusion.js"></script>
+<script type="module" src="./js/pages/diffusion.js?v=10"></script>
 </body>
 </html>
