@@ -13,5 +13,7 @@ if [ ! -d "$site/frontend/public" ]; then
 fi
 
 mkdir -p "$dest"
-rsync -a --delete --exclude .DS_Store "$here/public/" "$dest/"
+# the site serves these fonts from /fonts/ already
+rsync -a --delete --exclude .DS_Store --exclude /fonts/ "$here/public/" "$dest/"
+perl -pi -e 's#"\.\./fonts/#"/fonts/#g' "$dest/css/base.css"
 echo "synced public/ -> $dest"

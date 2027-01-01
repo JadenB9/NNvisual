@@ -1,5 +1,8 @@
 // 28x28 drawing surface with a soft MNIST-style brush. The value is a
 // Float32Array in [0,1]; every stroke fires onchange (per animation frame).
+import { tokens, hexToRgb, withAlpha } from './theme.js?v=8';
+import { preprocessDrawing } from '../engine/mnist.js';
+
 export class DrawBox {
     constructor(canvas, { size = 28, brush = 1.15, onchange = null } = {}) {
         this.canvas = canvas;
@@ -7,30 +10,40 @@ export class DrawBox {
         this.brush = brush;
         this.onchange = onchange;
         this.value = new Float32Array(size * size);
+        // 'drawn', an untouched 'dataset' image, or the 'example' a page opens with
+        this.source = 'drawn';
         this.undoStack = [];
         this.drawing = false;
+        this.finger = null;     // the pointer that draws: a second finger must not pull a line across
         this.last = null;
         this.pendingNotify = false;
 
         canvas.style.touchAction = 'none';
         canvas.addEventListener('pointerdown', (e) => {
             e.preventDefault();
+            if (this.drawing) return;
+            this.finger = e.pointerId;
             try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ }
-            this.undoStack.push(this.value.slice());
-            if (this.undoStack.length > 30) this.undoStack.shift();
+            this.remember();
+            if (this.source === 'example') this.value.fill(0);
+            this.source = 'drawn';
             this.drawing = true;
             this.last = this.toCell(e);
             this.stamp(this.last.x, this.last.y, e.pointerType === 'pen' ? e.pressure + 0.4 : 1);
             this.notify();
         });
         canvas.addEventListener('pointermove', (e) => {
-            if (!this.drawing) return;
+            if (!this.drawing || e.pointerId !== this.finger) return;
             const cur = this.toCell(e);
             this.line(this.last, cur, e.pointerType === 'pen' ? e.pressure + 0.4 : 1);
             this.last = cur;
             this.notify();
         });
-        const stop = () => { this.drawing = false; this.last = null; };
+        const stop = (e) => {
+            if (e.pointerId !== this.finger) return;
+            this.drawing = false;
+            this.last = null;
+        };
         canvas.addEventListener('pointerup', stop);
         canvas.addEventListener('pointercancel', stop);
 
@@ -80,19 +93,41 @@ export class DrawBox {
         });
     }
 
+    remember() {
+        this.undoStack.push([this.value.slice(), this.source]);
+        if (this.undoStack.length > 30) this.undoStack.shift();
+    }
+
+    // What a network gets. Dataset images are already centered and scaled;
+    // doing it twice shifts most of them by a pixel, so those go in as they are.
+    get input() {
+        return this.source === 'drawn' ? preprocessDrawing(this.value) : this.value.slice();
+    }
+
+    // put a dataset image in the box
     setValue(arr) {
+        this.remember();
+        this.source = 'dataset';
         this.value.set(arr);
         this.render();
         if (this.onchange) this.onchange(this.value);
     }
 
-    // brush sigma in cell units — thin ~0.75, medium ~1.15, thick ~1.7
+    // the image a page opens with: the first stroke replaces it
+    showExample(arr) {
+        this.setValue(arr);
+        this.undoStack = [];
+        this.source = 'example';
+    }
+
+    // brush sigma in cell units: thin 0.75, medium 1.15, thick 1.7
     setBrush(sigma) {
         this.brush = sigma;
     }
 
     clear() {
-        this.undoStack.push(this.value.slice());
+        this.remember();
+        this.source = 'drawn';
         this.value.fill(0);
         this.render();
         if (this.onchange) this.onchange(this.value);
@@ -101,7 +136,8 @@ export class DrawBox {
     undo() {
         const prev = this.undoStack.pop();
         if (!prev) return;
-        this.value.set(prev);
+        this.value.set(prev[0]);
+        this.source = prev[1];
         this.render();
         if (this.onchange) this.onchange(this.value);
     }
@@ -114,21 +150,26 @@ export class DrawBox {
     render() {
         const ctx = this.canvas.getContext('2d');
         const px = this.canvas.width / this.size;
-        ctx.fillStyle = '#0e1011';
+        const t = tokens();
+        const bg = hexToRgb(t.bg);
+        const ink = hexToRgb(t.ink);
+        ctx.fillStyle = t.bg;
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         for (let y = 0; y < this.size; y++) {
             for (let x = 0; x < this.size; x++) {
                 const v = this.value[y * this.size + x];
                 if (v <= 0.01) continue;
-                const c = Math.round(14 + v * (238 - 14));
-                ctx.fillStyle = `rgb(${c},${c},${Math.round(17 + v * (227 - 17))})`;
+                const r = Math.round(bg[0] + v * (ink[0] - bg[0]));
+                const g = Math.round(bg[1] + v * (ink[1] - bg[1]));
+                const b = Math.round(bg[2] + v * (ink[2] - bg[2]));
+                ctx.fillStyle = `rgb(${r},${g},${b})`;
                 ctx.fillRect(x * px, y * px, px, px);
             }
         }
-        // faint grid so the 28x28 structure reads
-        ctx.strokeStyle = 'rgba(51,58,64,0.25)';
+        // faint lines at the numbered pixels
+        ctx.strokeStyle = withAlpha(t.borderStrong, 0.3);
         ctx.lineWidth = 1;
-        for (let i = 0; i <= this.size; i += 7) {
+        for (let i = 7; i < this.size; i += 7) {
             ctx.beginPath();
             ctx.moveTo(i * px, 0);
             ctx.lineTo(i * px, this.canvas.height);

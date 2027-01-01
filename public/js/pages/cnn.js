@@ -1,10 +1,13 @@
 import { fetchWeights } from '../engine/weights.js';
 import { fetchDataset } from '../engine/mnist.js';
 import { ConvNet, conv2dForward } from '../engine/conv.js';
-import { drawHeat } from '../ui/heat.js';
-import { Bars } from '../ui/bars.js';
-import { initInputPanel } from '../ui/inputpanel.js';
-import { buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js';
+import { drawHeat, repaintHeatmaps } from '../ui/heat.js?v=8';
+import { tokens, onThemeChange } from '../ui/theme.js?v=8';
+import { parseLink, buildLink, putLinkInBar, copyLink } from '../ui/link.js?v=8';
+import { bindKeys } from '../ui/keys.js?v=8';
+import { Bars } from '../ui/bars.js?v=8';
+import { initInputPanel } from '../ui/inputpanel.js?v=8';
+import { touch, buildBrushPicker, makeClickable, prefersReducedMotion, showLoadError } from '../ui/controls.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,14 +26,50 @@ const bars = new Bars($('bars'), [...Array(10).keys()].map(String));
 const mapCanvases = { maps1: [], pool1: [], maps2: [], pool2: [] };
 
 // grid size and headline for each clickable feature-map row
+const EXAMPLE = 24;     // the 8 on the home page
+
 const STAGE_INFO = {
-    maps1: { name: 'conv1', grid: 26, count: 8 },
-    pool1: { name: 'pool1', grid: 13, count: 8 },
-    maps2: { name: 'conv2', grid: 11, count: 16 },
-    pool2: { name: 'pool2', grid: 5, count: 16 },
+    maps1: { name: 'Convolution 1', grid: 26, count: 8 },
+    pool1: { name: 'Pooling 1', grid: 13, count: 8 },
+    maps2: { name: 'Convolution 2', grid: 11, count: 16 },
+    pool2: { name: 'Pooling 2', grid: 5, count: 16 },
 };
 
 let panel = null;
+
+// what a shared link carries: the playground kernel, its normalize switch,
+// the scan kernel and the pre-relu view
+const LINK = {
+    kernel: { nums: [-99, 99, 9] },
+    norm: { oneOf: ['1'] },
+    scan: { int: [0, 7] },
+    prerelu: { oneOf: ['1'] },
+};
+
+function readLinkState() {
+    const got = parseLink(location.hash, LINK);
+    if (got.kernel && got.kernel.length === 9) state.playKernel = got.kernel;
+    if (got.norm) {
+        state.normalize = true;
+        $('kernel-norm').checked = true;
+    }
+    if (got.scan != null) state.scan.kernel = got.scan;
+    if (got.prerelu) {
+        state.preRelu = true;
+        $('pre-relu').checked = true;
+    }
+}
+
+function linkHash() {
+    const v = { kernel: state.playKernel.join(','), scan: String(state.scan.kernel) };
+    if (state.normalize) v.norm = '1';
+    if (state.preRelu) v.prerelu = '1';
+    return buildLink(v);
+}
+
+function syncLink() {
+    putLinkInBar(linkHash());
+}
 
 // ---------- boot ----------
 (async function boot() {
@@ -43,7 +82,7 @@ let panel = null;
             seen[i] = total ? got / total : 0;
             const pct = Math.round(((seen[0] + seen[1]) / 2) * 100);
             fill.style.width = `${pct}%`;
-            text.textContent = `fetching weights + digits… ${pct}%`;
+            text.textContent = `Loading digits and weights, ${pct}%`;
         };
         const [w, testSet] = await Promise.all([
             fetchWeights('./data/weights/cnn-ref.bin', track(0)),
@@ -57,10 +96,11 @@ let panel = null;
         throw err;
     }
     $('loader').classList.add('done');
-    $('net-status').textContent = `convnet · ${(state.acc * 100).toFixed(1)}% on held-out mnist`;
+    $('net-status').textContent = `It gets ${(state.acc * 100).toFixed(1)}% of the test digits right.`;
 
     buildStageCanvases();
     renderKernels();
+    readLinkState();
     buildScanPicker();
     buildKernelEditor();
 
@@ -75,13 +115,13 @@ let panel = null;
     });
     buildBrushPicker($('brush-pick'), (sigma) => panel.box.setBrush(sigma));
 
-    runForward(); // draw every stage once, even before the first stroke
+    panel.box.showExample(test.image(EXAMPLE));
 
     requestAnimationFrame(scanFrame);
 })();
 
 // ---------- stage rendering ----------
-function makeRow(containerId, count, size, css) {
+function makeRow(containerId, count, size) {
     const box = $(containerId);
     box.textContent = '';
     const list = [];
@@ -89,8 +129,6 @@ function makeRow(containerId, count, size, css) {
         const c = document.createElement('canvas');
         c.width = size;
         c.height = size;
-        c.style.width = `${css}px`;
-        c.style.height = `${css}px`;
         c.className = 'pix';
         box.append(c);
         list.push(c);
@@ -99,10 +137,10 @@ function makeRow(containerId, count, size, css) {
 }
 
 function buildStageCanvases() {
-    mapCanvases.maps1 = makeRow('maps1', 8, 26, 74);
-    mapCanvases.pool1 = makeRow('pool1', 8, 13, 52);
-    mapCanvases.maps2 = makeRow('maps2', 16, 11, 46);
-    mapCanvases.pool2 = makeRow('pool2', 16, 5, 34);
+    mapCanvases.maps1 = makeRow('maps1', 8, 26);
+    mapCanvases.pool1 = makeRow('pool1', 8, 13);
+    mapCanvases.maps2 = makeRow('maps2', 16, 11);
+    mapCanvases.pool2 = makeRow('pool2', 16, 5);
     wireReceptiveHover();
     wireMapClicks();
 }
@@ -114,10 +152,8 @@ function renderKernels() {
         const c = document.createElement('canvas');
         c.width = 3;
         c.height = 3;
-        c.style.width = '46px';
-        c.style.height = '46px';
         c.className = 'pix';
-        c.title = `kernel ${k + 1}`;
+        c.title = `Kernel ${k + 1}`;
         drawHeat(c, state.net.c1w.subarray(k * 9, k * 9 + 9), 3, 3, { signed: true });
         box.append(c);
     }
@@ -131,7 +167,7 @@ function rowPeak(data) {
     return peak;
 }
 
-// the tensor a given row is showing right now — pre-relu when the toggle is on
+// the tensor a given row is showing right now, from before relu if asked
 function stageData(stage) {
     const s = state.stages;
     if (stage === 'maps1') return state.preRelu ? s.conv1 : s.relu1;
@@ -170,12 +206,9 @@ function drawMaps() {
     }
     drawHeat($('flat'), s.flat, 400, 1, { max: poolPeak2 });
 
-    $('cap1').textContent = state.preRelu
-        ? '→ 8 feature maps, before relu — negative responses in red'
-        : '→ 8 feature maps (after relu)';
-    $('cap2').textContent = state.preRelu
-        ? 'conv 2 — 16 kernels over all 8 maps, before relu — negative responses in red'
-        : 'conv 2 — 16 kernels over all 8 maps → relu';
+    const when = state.preRelu ? 'before' : 'after';
+    $('cap1').textContent = `One 26 × 26 map per kernel, ${when} ReLU.`;
+    $('cap2').textContent = `16 kernels, each over all 8 maps, ${when} ReLU.`;
 }
 
 function runForward() {
@@ -185,10 +218,12 @@ function runForward() {
 
     drawMaps();
 
+    // a blank pad still gives ten numbers, but there is no answer to point out
+    const blank = !state.input.some((v) => v > 0.02);
     let best = 0;
     for (let o = 1; o < 10; o++) if (s.probs[o] > s.probs[best]) best = o;
-    bars.update(Array.from(s.probs), best);
-    $('pred').textContent = state.input.some((v) => v > 0.02) ? String(best) : '–';
+    bars.update(Array.from(s.probs), blank ? -1 : best);
+    $('pred').textContent = blank ? '–' : String(best);
 
     state.scan.pos = 0; // restart the scan against fresh input
     drawScan();
@@ -197,34 +232,46 @@ function runForward() {
 }
 
 // ---------- receptive field hover ----------
+const FIELD = {
+    maps1: { grid: 26, rect: (x, y) => [x, y, 3, 3] },
+    pool1: { grid: 13, rect: (x, y) => [x * 2, y * 2, 4, 4] },
+    maps2: { grid: 11, rect: (x, y) => [x * 2, y * 2, 8, 8] },
+    pool2: { grid: 5, rect: (x, y) => [x * 4, y * 4, 10, 10] },
+};
+
+function fieldAt(stage, c, e) {
+    const { grid, rect } = FIELD[stage];
+    const r = c.getBoundingClientRect();
+    const x = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * grid)));
+    const y = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * grid)));
+    return rect(x, y);
+}
+
 function wireReceptiveHover() {
-    const spec = [
-        { list: mapCanvases.maps1, grid: 26, rect: (x, y) => [x, y, 3, 3] },
-        { list: mapCanvases.pool1, grid: 13, rect: (x, y) => [x * 2, y * 2, 4, 4] },
-        { list: mapCanvases.maps2, grid: 11, rect: (x, y) => [x * 2, y * 2, 8, 8] },
-        { list: mapCanvases.pool2, grid: 5, rect: (x, y) => [x * 4, y * 4, 10, 10] },
-    ];
-    for (const { list, grid, rect } of spec) {
-        for (const c of list) {
-            c.addEventListener('pointermove', (e) => {
-                const r = c.getBoundingClientRect();
-                const x = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * grid)));
-                const y = Math.min(grid - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * grid)));
-                drawPreviewWithField(rect(x, y));
-            });
-            c.addEventListener('pointerleave', () => drawPreviewWithField(null));
+    if (touch) {
+        // a finger covers a map this small, and the digit is a screen away: it slides
+        // over the enlarged map instead, with the digit next to it
+        const map = $('insp-map');
+        const show = (e) => { if (state.inspect) drawField($('insp-field'), fieldAt(state.inspect.stage, map, e)); };
+        map.addEventListener('pointerdown', show);
+        map.addEventListener('pointermove', show);
+        return;
+    }
+    for (const stage of Object.keys(FIELD)) {
+        for (const c of mapCanvases[stage]) {
+            c.addEventListener('pointermove', (e) => drawField($('preview'), fieldAt(stage, c, e)));
+            c.addEventListener('pointerleave', () => drawField($('preview'), null));
         }
     }
 }
 
-function drawPreviewWithField(rect) {
-    const canvas = $('preview');
+function drawField(canvas, rect) {
     drawHeat(canvas, state.input, 28, 28, { max: 1 });
     if (!rect) return;
     const ctx = canvas.getContext('2d');
     const px = canvas.width / 28;
     const [x, y, w, h] = rect;
-    ctx.strokeStyle = '#86c3d6';
+    ctx.strokeStyle = tokens().mark;
     ctx.lineWidth = 2;
     ctx.strokeRect(x * px + 1, y * px + 1, Math.min(w, 28 - x) * px - 2, Math.min(h, 28 - y) * px - 2);
 }
@@ -233,7 +280,7 @@ function drawPreviewWithField(rect) {
 function wireMapClicks() {
     for (const stage of Object.keys(STAGE_INFO)) {
         mapCanvases[stage].forEach((c, idx) => {
-            makeClickable(c, `inspect ${STAGE_INFO[stage].name} map ${idx + 1}`, () => {
+            makeClickable(c, `Enlarge ${STAGE_INFO[stage].name}, map ${idx + 1}`, () => {
                 state.inspect = { stage, idx };
                 drawInspector();
                 // on a phone the inspector opens far below the map that was tapped
@@ -245,6 +292,10 @@ function wireMapClicks() {
 
 function drawInspector() {
     const pick = state.inspect;
+    for (const stage of Object.keys(STAGE_INFO)) {
+        mapCanvases[stage].forEach((c, idx) => c.classList.toggle('is-open', pick?.stage === stage && pick.idx === idx));
+    }
+    $('insp-hint').hidden = Boolean(pick);
     if (!pick || !state.stages) {
         $('inspector').hidden = true;
         return;
@@ -260,7 +311,8 @@ function drawInspector() {
     canvas.height = grid;
     drawHeat(canvas, data, grid, grid, { signed: state.preRelu && isConv, max: rowScale(pick.stage) });
 
-    $('insp-cap').textContent = `${info.name} · map ${pick.idx + 1} of ${info.count} · ${grid}×${grid}`;
+    if (touch) drawField($('insp-field'), null);
+    $('insp-cap').textContent = `${info.name}, map ${pick.idx + 1} of ${info.count}`;
 
     const wrap = $('insp-kernel-wrap');
     wrap.hidden = pick.stage !== 'maps1';
@@ -274,29 +326,31 @@ function drawInspector() {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
     }
-    const range = `values run ${lo.toFixed(2)} to ${hi.toFixed(2)}`;
     let why;
     if (pick.stage === 'maps1') {
-        why = 'this map is the kernel beside it slid over all 26×26 positions of your drawing.';
+        why = 'The kernel’s response at all 26 × 26 positions of your drawing.';
     } else if (pick.stage === 'maps2') {
-        why = 'each conv-2 map mixes all 8 pooled maps at once, so there is no single kernel to show.';
+        why = 'Each map of this layer mixes all 8 pooled maps at once, so there is no single kernel to show.';
     } else {
-        why = 'pooling kept the largest value in each 2×2 block of the map above.';
+        why = 'Pooling kept the largest value of each 2 × 2 block in the map above it.';
     }
-    $('insp-note').textContent = `${why} ${range}, drawn on the same scale as its row.`;
+    $('insp-note').textContent = `${why} Values run from ${number(lo)} to ${number(hi)}, on the same scale as the rest of its row.`;
 
     $('inspector').hidden = false;
 }
 
 $('insp-close').addEventListener('click', () => {
+    const { stage, idx } = state.inspect;
     state.inspect = null;
-    $('inspector').hidden = true;
+    drawInspector();
+    mapCanvases[stage][idx].focus({ preventScroll: true });
 });
 
 $('pre-relu').addEventListener('change', (e) => {
     state.preRelu = e.target.checked;
     drawMaps();
     drawInspector();
+    syncLink();
 });
 
 // ---------- scan mode ----------
@@ -307,12 +361,10 @@ function buildScanPicker() {
         const c = document.createElement('canvas');
         c.width = 3;
         c.height = 3;
-        c.style.width = '30px';
-        c.style.height = '30px';
-        c.className = 'pix' + (k === 0 ? ' is-active' : '');
-        c.setAttribute('aria-pressed', String(k === 0));
+        c.className = 'pix' + (k === state.scan.kernel ? ' is-active' : '');
+        c.setAttribute('aria-pressed', String(k === state.scan.kernel));
         drawHeat(c, state.net.c1w.subarray(k * 9, k * 9 + 9), 3, 3, { signed: true });
-        makeClickable(c, `scan with kernel ${k + 1}`, () => {
+        makeClickable(c, `Scan with kernel ${k + 1}`, () => {
             state.scan.kernel = k;
             state.scan.pos = 0;
             box.querySelectorAll('canvas').forEach((x) => {
@@ -320,6 +372,7 @@ function buildScanPicker() {
                 x.setAttribute('aria-pressed', String(x === c));
             });
             drawScan();
+            syncLink();
         });
         box.append(c);
     }
@@ -328,10 +381,9 @@ function buildScanPicker() {
 function scanFrame() {
     if (state.scan.playing) {
         state.scan.pos += state.scan.speed;
-        if (state.scan.pos >= 676) {
-            state.scan.pos = 676;
-            state.scan.playing = false;
-            $('scan-play').textContent = 'scan';
+        if (state.scan.pos >= 675) {
+            state.scan.pos = 675;
+            setScanning(false);
         }
         drawScan();
     }
@@ -346,14 +398,14 @@ function drawScan() {
     const ox = pos % 26;
 
     $('scan-pos').value = String(pos);
-    $('scan-pos-v').textContent = `${pos} / 675`;
+    $('scan-pos-v').textContent = `${pos + 1} of 676`;
 
     // input with the sliding window
     const inC = $('scan-input');
     drawHeat(inC, state.input, 28, 28, { max: 1 });
     const ctx = inC.getContext('2d');
     const px = inC.width / 28;
-    ctx.strokeStyle = '#86c3d6';
+    ctx.strokeStyle = tokens().mark;
     ctx.lineWidth = 2;
     ctx.strokeRect(ox * px + 0.5, oy * px + 0.5, 3 * px - 1, 3 * px - 1);
 
@@ -366,64 +418,77 @@ function drawScan() {
     for (let i = 0; i <= pos; i++) revealed[i] = conv[i];
     drawHeat(mapC, revealed, 26, 26, { signed: true, max: peak });
 
-    // the arithmetic at this position
+    // the arithmetic at this position, laid out the way the window lies
     const kw = state.net.c1w.subarray(k * 9, k * 9 + 9);
-    const lines = [];
     let sum = state.net.c1b[k];
-    const terms = [];
+    const rows = [];
     for (let ky = 0; ky < 3; ky++) {
+        const tr = document.createElement('tr');
         for (let kx = 0; kx < 3; kx++) {
             const pv = state.input[(oy + ky) * 28 + ox + kx];
             const wv = kw[ky * 3 + kx];
             sum += pv * wv;
-            terms.push(`${pv.toFixed(2)}×${wv >= 0 ? '+' : ''}${wv.toFixed(2)}`);
+            const td = document.createElement('td');
+            const product = document.createElement('b');
+            product.textContent = number(pv * wv);
+            product.className = pv * wv >= 0.005 ? 'pos' : pv * wv <= -0.005 ? 'neg' : '';
+            td.append(`${number(pv)} × ${number(wv)}`, product);
+            tr.append(td);
         }
+        rows.push(tr);
     }
-    lines.push(`position (${ox},${oy})   pixel × weight:`);
-    lines.push(terms.slice(0, 3).join('  '));
-    lines.push(terms.slice(3, 6).join('  '));
-    lines.push(terms.slice(6, 9).join('  '));
-    lines.push(`+ bias ${state.net.c1b[k].toFixed(2)}`);
-    lines.push(`= <b>${sum.toFixed(3)}</b> → relu → <b>${Math.max(0, sum).toFixed(3)}</b>`);
-    $('arith').innerHTML = lines.join('\n');
+    $('arith').replaceChildren(...rows);
+    $('arith-cap').textContent = `Pixel × weight at row ${oy + 1}, column ${ox + 1}`;
+    const bold = (v) => {
+        const b = document.createElement('b');
+        b.textContent = number(v, 3);
+        return b;
+    };
+    $('arith-sum').replaceChildren(`Added up, with a bias of ${number(state.net.c1b[k])}: `, bold(sum), '. After ReLU: ', bold(Math.max(0, sum)), '.');
+}
+
+const number = (v, places = 2) => {
+    const text = v.toFixed(places);
+    return Number(text) === 0 ? text.replace('-', '') : text.replace('-', '−');
+};
+
+function setScanning(on) {
+    state.scan.playing = on;
+    $('scan-play').textContent = on ? 'Pause' : 'Scan';
 }
 
 $('scan-play').addEventListener('click', () => {
-    state.scan.playing = !state.scan.playing;
-    if (state.scan.playing && state.scan.pos >= 676) state.scan.pos = 0;
-    $('scan-play').textContent = state.scan.playing ? 'pause' : 'scan';
+    setScanning(!state.scan.playing);
+    if (state.scan.playing && state.scan.pos >= 675) state.scan.pos = 0;
 });
 $('scan-step').addEventListener('click', () => {
-    state.scan.playing = false;
-    $('scan-play').textContent = 'scan';
-    state.scan.pos = Math.min(676, Math.floor(state.scan.pos) + 1);
+    setScanning(false);
+    state.scan.pos = Math.min(675, Math.floor(state.scan.pos) + 1);
     drawScan();
 });
 $('scan-reset').addEventListener('click', () => {
+    setScanning(false);
     state.scan.pos = 0;
-    state.scan.playing = false;
-    $('scan-play').textContent = 'scan';
     drawScan();
 });
 $('scan-speed').addEventListener('input', (e) => {
     state.scan.speed = parseInt(e.target.value, 10);
 });
 $('scan-pos').addEventListener('input', (e) => {
-    state.scan.playing = false;
-    $('scan-play').textContent = 'scan';
+    setScanning(false);
     state.scan.pos = parseInt(e.target.value, 10);
     drawScan();
 });
 
 // ---------- kernel playground ----------
 const PRESETS = {
-    edge: [0, -1, 0, -1, 4, -1, 0, -1, 0],
-    'edge x': [-1, 0, 1, -2, 0, 2, -1, 0, 1],
-    'edge y': [-1, -2, -1, 0, 0, 0, 1, 2, 1],
-    sharpen: [0, -1, 0, -1, 5, -1, 0, -1, 0],
-    blur: [0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11],
-    emboss: [-2, -1, 0, -1, 1, 1, 0, 1, 2],
-    identity: [0, 0, 0, 0, 1, 0, 0, 0, 0],
+    'All edges': [0, -1, 0, -1, 4, -1, 0, -1, 0],
+    'Vertical edges': [-1, 0, 1, -2, 0, 2, -1, 0, 1],
+    'Horizontal edges': [-1, -2, -1, 0, 0, 0, 1, 2, 1],
+    Sharpen: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+    Blur: [0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11, 0.11],
+    Emboss: [-2, -1, 0, -1, 1, 1, 0, 1, 2],
+    'No change': [0, 0, 0, 0, 1, 0, 0, 0, 0],
 };
 
 function buildKernelEditor() {
@@ -431,15 +496,25 @@ function buildKernelEditor() {
     box.textContent = '';
     for (let i = 0; i < 9; i++) {
         const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.inputMode = 'decimal';
-        inp.setAttribute('aria-label', `kernel row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}`);
+        if (touch) {
+            // the decimal pad of an iPhone has no minus sign, the keyboard for a number field does
+            inp.type = 'number';
+            inp.step = 'any';
+            inp.enterKeyHint = 'done';
+            inp.addEventListener('focus', () => inp.select());
+            inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+        } else {
+            inp.type = 'text';
+            inp.inputMode = 'decimal';
+        }
+        inp.setAttribute('aria-label', `Weight in row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}`);
         inp.value = String(state.playKernel[i]);
         inp.addEventListener('change', () => {
             const v = parseFloat(inp.value);
             state.playKernel[i] = Number.isFinite(v) ? v : 0;
             inp.value = String(state.playKernel[i]);
             runPlayground();
+            syncLink();
         });
         box.append(inp);
     }
@@ -454,6 +529,7 @@ function buildKernelEditor() {
             state.playKernel = PRESETS[name].slice();
             [...box.children].forEach((inp, i) => { inp.value = String(state.playKernel[i]); });
             runPlayground();
+            syncLink();
         });
         presets.append(b);
     }
@@ -472,23 +548,31 @@ function effectiveKernel() {
 }
 
 // the picture is auto-scaled to its own peak, so normalizing never changes what
-// it looks like — only the size of the numbers. Show that number.
+// it looks like, only the size of the numbers. Show that number.
 function updateNormNote(peak) {
-    const strongest = `strongest response ${peak.toFixed(3)}`;
-    if (!state.normalize) {
-        $('norm-note').textContent = `raw values are used as typed — ${strongest}.`;
-        return;
-    }
     let mass = 0;
     for (const v of state.playKernel) mass += Math.abs(v);
-    $('norm-note').textContent = mass === 0
-        ? `all-zero kernel — nothing to divide by, so the raw values are used. ${strongest}.`
-        : `each value is divided by ${mass.toFixed(2)}, the sum of |values| — ${strongest}, which keeps the response in the same range as the input. The inputs still show what you typed, and the picture keeps its shape: only the scale moved.`;
+    let how = 'The weights are used as typed.';
+    if (state.normalize && mass === 0) how = 'All weights are zero, so there is nothing to divide by.';
+    else if (state.normalize) {
+        how = `Each weight is divided by ${mass.toFixed(2)}, the sum of their sizes, which keeps the response in the range `
+            + 'of the input. The picture looks the same because it is always scaled to its own peak.';
+    }
+    $('norm-note').textContent = `${how} The strongest response is ${peak.toFixed(3)}.`;
 }
 
 $('kernel-norm').addEventListener('change', (e) => {
     state.normalize = e.target.checked;
     runPlayground();
+    syncLink();
+});
+$('copy-link').addEventListener('click', () => copyLink($('copy-link'), linkHash()));
+
+bindKeys({
+    s: () => $('scan-play').click(),
+    n: () => $('scan-step').click(),
+    r: () => $('scan-reset').click(),
+    c: () => panel && panel.box.clear(),
 });
 
 function runPlayground() {
@@ -498,3 +582,12 @@ function runPlayground() {
     for (const v of out) peak = Math.max(peak, Math.abs(v));
     updateNormNote(peak);
 }
+
+// a theme switch repaints every canvas in the new palette; the strips and
+// maps come back through the heatmap registry, the scan adds its window
+onThemeChange(() => {
+    if (!state.stages) return;
+    repaintHeatmaps();
+    panel.box.render();
+    drawScan();
+});

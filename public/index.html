@@ -3,68 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>NNvisual — visualize a neural network</title>
-<meta name="description" content="Pick a network — transformer, CNN, MLP, or diffusion — and watch the real thing run, train, and generate, live in your browser.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230e1011'/><circle cx='4' cy='8' r='1.6' fill='%23eeebe3'/><circle cx='12' cy='4.5' r='1.6' fill='%236a9955'/><circle cx='12' cy='11.5' r='1.6' fill='%23c25b4e'/><path d='M5.5 8 10.5 5M5.5 8 10.5 11' stroke='%235f5c55' stroke-width='1'/></svg>">
-<link rel="stylesheet" href="./css/base.css">
-<link rel="stylesheet" href="./css/home.css">
+<meta name="theme-color" content="#181a1b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<title>NNvisual: four neural networks in your browser</title>
+<meta name="description" content="A perceptron, a convolutional network, a transformer and a diffusion model that run in your browser, with their weights and activations drawn as they work.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/home.css?v=8">
+<link rel="modulepreload" href="./js/pages/home-figures.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
 </head>
-<body class="home">
+<body>
 
-<header class="topbar">
-    <div class="brand">
-        <span class="logo" aria-hidden="true"></span>
-        <span class="brand-name">NNvisual</span>
-        <span class="brand-sub">every network, actually running</span>
-    </div>
-    <nav class="top-links">
-        <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">source</a>
-    </nav>
+<header class="site">
+    <span class="name">NNvisual</span>
+    <a class="out" href="https://j4den.com/">j4den.com</a>
+    <button class="theme-btn" id="theme-toggle" type="button">Light</button>
 </header>
 
-<main class="chooser">
-    <section class="panel-wrap" aria-labelledby="chooser-title">
-        <h1 id="chooser-title">Visualize a neural network:</h1>
-        <p class="chooser-hint">new to this? start with <a href="./mlp.html">simple classification</a> &mdash; the other three build on the same idea of numbers flowing through layers of weights.</p>
+<main class="home">
+    <div class="intro">
+        <h1>Four small neural networks, running in your browser</h1>
+        <p>Each page runs one trained model on what you give it and draws the numbers it works with. If this is new to you, start with simple classification: the other three build on the same idea of numbers passing through layers of weights.</p>
+    </div>
 
-        <div class="choice-grid">
-            <a class="choice" href="./transformer.html">
-                <h2>Language models</h2>
-                <p class="model">Transformer</p>
-                <p class="blurb">Understands and generates text</p>
-                <span class="go" aria-hidden="true">open &rarr;</span>
-            </a>
-
-            <a class="choice" href="./cnn.html">
-                <h2>Image detection</h2>
-                <p class="model">CNN</p>
-                <p class="blurb">Finds patterns in images</p>
-                <span class="go" aria-hidden="true">open &rarr;</span>
-            </a>
-
-            <a class="choice" href="./mlp.html">
-                <h2>Simple classification</h2>
-                <p class="model">Perceptron / MLP</p>
-                <p class="blurb">Sorts data into categories</p>
-                <span class="go" aria-hidden="true">open &rarr;</span>
-            </a>
-
-            <a class="choice" href="./diffusion.html">
-                <h2>Image generation</h2>
-                <p class="model">Diffusion model</p>
-                <p class="blurb">Creates images from noise</p>
-                <span class="go" aria-hidden="true">open &rarr;</span>
-            </a>
+    <article class="entry mlp">
+        <div class="say">
+            <h2><a href="./mlp.html">Simple classification</a></h2>
+            <p class="model">Multilayer perceptron</p>
+            <p>Draw a digit and see which neurons it wakes up. Then train a network yourself, change its layers, or teach it your handwriting.</p>
         </div>
-    </section>
+        <figure>
+            <canvas id="fig-mlp" role="img" aria-label="A handwritten 4 wired through two layers of neurons to ten outputs. The network answers 4 with 67 percent and 9 with 33 percent."></canvas>
+            <figcaption>One test digit going through the network. Green connections push a neuron up and red ones push it down. It is a 4, and the network is not quite sure.</figcaption>
+        </figure>
+    </article>
+
+    <article class="entry cnn">
+        <h2><a href="./cnn.html">Image detection</a></h2>
+        <p class="model">Convolutional network (CNN)</p>
+        <p>Watch 3 × 3 kernels slide over your drawing and pick out strokes and edges, or write a kernel of your own.</p>
+        <figure>
+            <canvas id="fig-cnn" role="img" aria-label="A handwritten 8 and the eight feature maps that the first layer makes of it, each under its 3 by 3 kernel."></canvas>
+            <figcaption>An 8, the eight kernels of the first layer, and what each one finds in it.</figcaption>
+        </figure>
+    </article>
+
+    <article class="entry transformer">
+        <h2><a href="./transformer.html">Language models</a></h2>
+        <p class="model">Transformer</p>
+        <p>A model trained on Shakespeare writes one character at a time. See where each head looks and how the next character is picked.</p>
+        <figure>
+            <canvas id="fig-transformer" role="img" aria-label="The line: Good night, good night! parting is such sweet sorr. Arcs run from its last letter to the letters it attends to. The model's first choice for the next letter is o, with 80 percent."></canvas>
+            <figcaption>What one attention head looks back at from the last letter, and the five likeliest next characters.</figcaption>
+        </figure>
+    </article>
+
+    <article class="entry diffusion">
+        <div class="say">
+            <h2><a href="./diffusion.html">Image generation</a></h2>
+            <p class="model">Diffusion model</p>
+        </div>
+        <p>Pick a digit and grow it out of random noise, step by step, or start from your own drawing. A second tab squeezes digits into two numbers and lays them out on a map you can drag across.</p>
+        <figure>
+            <canvas id="fig-diffusion" role="img" aria-label="Some of the thirty steps that turn random noise into a handwritten 3, with the model's guess at each step below."></canvas>
+            <figcaption>A few of the 30 steps from noise to a 3. Press Generate on the page and you get this same run.</figcaption>
+        </figure>
+    </article>
 </main>
 
 <footer class="foot">
-    <span>zero dependencies &middot; real models running in your browser &middot;
-        <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">source</a>
-    </span>
+    <p>The models run in your browser, with no libraries. <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
+    <p>Handwritten digits: a subset of MNIST by Yann LeCun and Corinna Cortes, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.</p>
 </footer>
 
+<script type="module" src="./js/pages/home.js?v=8"></script>
 </body>
 </html>

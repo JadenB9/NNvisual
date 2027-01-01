@@ -3,157 +3,185 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Language models — NNvisual</title>
-<meta name="description" content="A real character-level transformer trained on Shakespeare generates text in your browser — watch tokens embed, attention heads look back, and the next-character distribution form.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230e1011'/><circle cx='4' cy='8' r='1.6' fill='%23eeebe3'/><circle cx='12' cy='4.5' r='1.6' fill='%236a9955'/><circle cx='12' cy='11.5' r='1.6' fill='%23c25b4e'/><path d='M5.5 8 10.5 5M5.5 8 10.5 11' stroke='%235f5c55' stroke-width='1'/></svg>">
-<link rel="stylesheet" href="./css/base.css">
-<link rel="stylesheet" href="./css/demo.css">
-<link rel="stylesheet" href="./css/transformer.css">
+<meta name="theme-color" content="#181a1b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<title>NNvisual: language models</title>
+<meta name="description" content="A small transformer trained on Shakespeare writes in your browser, one character at a time. See where its attention heads look and how each character is picked.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230a0a0a'/><path d='M4 8 12 4' stroke='%235fbf6a' stroke-width='1.4'/><path d='M4 8 12 12' stroke='%23f0705f' stroke-width='1.4'/><circle cx='4' cy='8' r='2' fill='%23f2f2f2'/><circle cx='12' cy='4' r='2' fill='%23f2f2f2'/><circle cx='12' cy='12' r='2' fill='%23f2f2f2'/></svg>">
+<script src="./js/theme-boot.js?v=8"></script>
+<link rel="stylesheet" href="./css/icons.css?v=8">
+<link rel="stylesheet" href="./css/base.css?v=8">
+<link rel="stylesheet" href="./css/demo.css?v=8">
+<link rel="stylesheet" href="./css/transformer.css?v=8">
+<!-- the data and every module the page imports start loading with the page, instead of one import level at a time -->
+<link rel="preload" href="./data/weights/transformer-ref.bin" as="fetch" crossorigin>
+<link rel="modulepreload" href="./js/engine/f16.js">
+<link rel="modulepreload" href="./js/engine/rng.js">
+<link rel="modulepreload" href="./js/engine/tensor.js">
+<link rel="modulepreload" href="./js/engine/transformer.js">
+<link rel="modulepreload" href="./js/engine/weights.js">
+<link rel="modulepreload" href="./js/pages/sampling.js?v=8">
+<link rel="modulepreload" href="./js/ui/bars.js?v=8">
+<link rel="modulepreload" href="./js/ui/controls.js?v=8">
+<link rel="modulepreload" href="./js/ui/heat.js?v=8">
+<link rel="modulepreload" href="./js/ui/keys.js?v=8">
+<link rel="modulepreload" href="./js/ui/link.js?v=8">
+<link rel="modulepreload" href="./js/ui/theme.js?v=8">
+<link rel="modulepreload" href="./js/ui/plot.js?v=8">
 </head>
 <body>
 
-<header class="topbar">
-    <a class="brand" href="./index.html">
-        <span class="logo" aria-hidden="true"></span>
-        <span class="brand-name">NNvisual</span>
-    </a>
-    <span class="page-chip">language models &middot; transformer</span>
-    <div id="net-status">loading&hellip;</div>
+<header class="site">
+    <a class="name" href="./index.html">NNvisual</a>
+    <nav aria-label="Networks">
+        <a href="./mlp.html">MLP</a>
+        <a href="./cnn.html">CNN</a>
+        <a href="./transformer.html" aria-current="page">Transformer</a>
+        <a href="./diffusion.html">Diffusion</a>
+    </nav>
+    <a class="out" href="https://j4den.com/">j4den.com</a>
+    <button class="theme-btn" id="theme-toggle" type="button">Light</button>
 </header>
 
 <div class="load-overlay" id="loader">
-    <span id="load-text">fetching transformer&hellip;</span>
+    <span id="load-text">Loading the model</span>
     <div class="load-bar"><div class="load-fill" id="load-fill"></div></div>
 </div>
 
-<main class="demo">
-    <div class="row">
-        <section class="panel guide" aria-label="how this demo flows">
-            <ol class="flow">
-                <li><b>1 &middot; tokenize</b> your text becomes tokens &mdash; one per character, drawn from the 65 characters this model ever saw. Anything outside that alphabet is dropped.</li>
-                <li><b>2 &middot; embed</b> each token becomes 64 numbers, and its <em>position</em> in the window contributes 64 more; the two are added, so the same letter means something different early and late.</li>
-                <li><b>3 &middot; attend</b> four heads per layer look back along the context and pull in what they find &mdash; the arcs and the triangle below are those real weights.</li>
-                <li><b>4 &middot; sample</b> the output scores become a weighted dice roll, shaped by temperature, top-k and top-p. The sampled character appends to the text and the whole thing runs again.</li>
-            </ol>
-        </section>
+<main class="page">
+    <div class="title">
+        <div>
+            <h1>Language models</h1>
+            <p class="model">Transformer trained on Shakespeare</p>
+            <p id="net-status"></p>
+        </div>
+        <p class="abstract">The model reads one character at a time, from the 65 it was trained on. Each character becomes 64 numbers, and 64 more that stand for its position are added to them, so the same letter means something different early and late. In each of two layers, four attention heads look back along the text and pull in what they find. Out comes a score for every possible next character. One is picked, added to the text, and the whole thing runs again.</p>
     </div>
 
-    <div class="row">
-        <section class="panel gen-controls">
-            <h2>generate</h2>
-            <label class="field"><span class="field-k">prompt preset</span>
+    <section class="write" aria-label="Write with the model">
+        <div class="panel gen-controls">
+            <h2>The prompt</h2>
+            <label class="field"><span class="field-k">Start with</span>
                 <select id="preset">
                     <option value="ROMEO:" selected>ROMEO:</option>
                     <option value="JULIET:">JULIET:</option>
                     <option value="First Citizen:">First Citizen:</option>
                     <option value="KING HENRY V:">KING HENRY V:</option>
-                    <option value="">custom&hellip;</option>
+                    <option value="">Your own text</option>
                 </select>
             </label>
-            <label class="field"><span class="field-k">prompt</span>
-                <input type="text" id="prompt" value="ROMEO:" maxlength="64" spellcheck="false">
+            <label class="field"><span class="field-k">Text</span>
+                <input type="text" id="prompt" value="ROMEO:" maxlength="64" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done">
             </label>
-            <p class="note prompt-note" id="prompt-note"></p>
-            <label class="field" id="temp-field"><span class="field-k">temperature <span class="field-v" id="temp-out">0.8</span></span>
+            <p class="note" id="prompt-note" aria-live="polite"></p>
+
+            <h3>How the next character is picked</h3>
+            <label class="field" id="temp-field"><span class="field-k">Temperature <span class="field-v" id="temp-out">0.8</span></span>
                 <input type="range" id="temp" min="0.2" max="1.6" step="0.1" value="0.8">
             </label>
-            <label class="field" id="topk-field"><span class="field-k">top-k</span>
-                <select id="topk">
-                    <option value="0">off (full vocab)</option>
-                    <option value="5">5</option>
-                    <option value="10" selected>10</option>
-                    <option value="20">20</option>
-                </select>
-            </label>
-            <label class="field" id="topp-field"><span class="field-k">top-p (nucleus)</span>
-                <select id="topp">
-                    <option value="0" selected>off</option>
-                    <option value="0.95">0.95</option>
-                    <option value="0.9">0.9</option>
-                    <option value="0.8">0.8</option>
-                </select>
-            </label>
-            <p class="note">order: temperature reshapes the scores, then top-k keeps the k best, then top-p keeps the smallest set of those already worth p. What survives is renormalized &mdash; that is what the bars show and what gets sampled.</p>
-            <div class="btn-row">
-                <button class="seg-btn" id="greedy" aria-pressed="false">greedy: off</button>
+            <div class="field-pair">
+                <label class="field" id="topk-field"><span class="field-k">Top-k</span>
+                    <select id="topk">
+                        <option value="0">Off</option>
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                        <option value="20">20</option>
+                    </select>
+                </label>
+                <label class="field" id="topp-field"><span class="field-k">Top-p</span>
+                    <select id="topp">
+                        <option value="0" selected>Off</option>
+                        <option value="0.95">0.95</option>
+                        <option value="0.9">0.9</option>
+                        <option value="0.8">0.8</option>
+                    </select>
+                </label>
             </div>
-            <p class="note">greedy always takes the largest score, which none of the three can change &mdash; so they switch off while it is on.</p>
+            <label class="check"><input type="checkbox" id="greedy"> Always take the likeliest (greedy)</label>
+            <p class="note">Temperature reshapes the scores, top-k keeps the k best, and top-p keeps the smallest set of those that adds up to p. The bars show what is left. None of the three can change which score is largest, so they are off in greedy mode.</p>
             <div class="btn-row">
-                <button class="run-btn" id="autoplay">generate</button>
-                <button class="mini-btn" id="step">step 1 token</button>
-                <button class="mini-btn" id="reset">reset</button>
+                <button data-icon="link" class="mini-btn" id="copy-link" type="button" title="Copy a link that writes exactly this text again: same prompt, settings, seed and length">Copy link to this text</button>
             </div>
-            <label class="field"><span class="field-k">speed <span class="field-v" id="speed-out">4/s</span></span>
-                <input type="range" id="speed" min="1" max="12" value="4">
-            </label>
-            <p class="note">a 115k-parameter, 2-layer, 4-head character transformer trained on Shakespeare with hand-written numpy — running its real forward pass here for every character.</p>
-        </section>
+        </div>
 
-        <section class="panel gen-text-panel">
-            <h2>the text so far <span class="note-inline">(the model sees the last 64 characters)</span><span class="note-inline ctx-use" id="ctx-use"></span></h2>
-            <div class="gen-text" id="gen-text"></div>
-        </section>
+        <div class="panel gen-main">
+            <div class="gen-top">
+                <div>
+                    <h2>The text so far</h2>
+                    <div class="gen-text" id="gen-text" tabindex="0" role="region" aria-label="The text so far"></div>
+                    <p class="note"><span id="ctx-use"></span> It never sees more than the last 64.</p>
+                    <div class="write-row">
+                        <div class="btn-row">
+                            <button data-icon="play" class="run-btn" id="autoplay" type="button">Generate</button>
+                            <button data-icon="right" class="mini-btn" id="step" type="button" title="Write one character">Step</button>
+                            <button data-icon="refresh" class="mini-btn" id="reset" type="button">Reset</button>
+                        </div>
+                        <label class="field"><span class="field-k">Speed <span class="field-v" id="speed-out">4 per second</span></span>
+                            <input type="range" id="speed" min="1" max="12" value="4">
+                        </label>
+                    </div>
+                    <p class="note keys"><kbd>G</kbd> generate or pause, <kbd>S</kbd> step, <kbd>R</kbd> reset</p>
+                </div>
+                <div>
+                    <h2>Next character</h2>
+                    <div id="next-bars"></div>
+                    <p class="note" id="sample-note"></p>
+                </div>
+            </div>
 
-        <section class="panel next-panel">
-            <h2>next character</h2>
-            <div id="next-bars"></div>
-            <p class="note" id="sample-note">press <em>step</em> to watch one prediction happen.</p>
-        </section>
-    </div>
+            <div class="attn">
+            <h2>Where it looks back</h2>
+            <div id="head-pick" role="group" aria-label="Layer and head"></div>
+            <div class="strip" id="strip">
+                <canvas id="arcs" role="img" aria-label="Arcs from the selected character to the ones it attends to"></canvas>
+                <div class="chips" id="chips"></div>
+            </div>
+            <p class="note">The arcs run from the selected character to what it attends to in the selected head. <span class="by-mouse">Click</span><span class="by-touch">Tap</span> another character to see things from there. ␣ is a space and ¶ a new line.</p>
 
-    <div class="row">
-        <section class="panel attn-panel">
-            <h2>attention — where the model looks back
-                <span class="note-inline">arcs: what the <em>selected</em> position attends to, in the selected head</span>
-            </h2>
-            <canvas id="arcs" height="70"></canvas>
-            <div class="chips" id="chips"></div>
             <div class="attn-grid">
                 <div>
-                    <div class="btn-row" id="head-pick" role="group" aria-label="layer and head"></div>
-                    <canvas id="attn-matrix" class="pix" width="256" height="256" tabindex="0" aria-label="attention matrix — click a cell, or use the arrow keys, to see its arithmetic"></canvas>
-                    <p class="note">the causal triangle: row = position asking, column = position answering; everything above the diagonal is the future, which is masked off. Click a cell (or focus it and use the arrow keys) for its arithmetic. <em>L1&middot;mean</em> and <em>L2&middot;mean</em> average that layer's four heads cell by cell.</p>
+                    <canvas id="attn-matrix" class="plot" tabindex="0" role="img" aria-label="Attention matrix. Click a cell, or use the arrow keys, to see its numbers."></canvas>
+                    <p class="note">The same head for every position at once. Each row is one character and shows how much it looks at each earlier one. The empty half is the future, which is masked.</p>
                 </div>
-                <div class="pair-detail">
-                    <h3>score arithmetic</h3>
-                    <div class="arith" id="pair-arith">click the matrix&hellip;</div>
-                    <h3>selected token internals</h3>
+                <div>
+                    <h3>One cell of the matrix</h3>
+                    <p class="math" id="pair-arith"></p>
+                    <h3>Inside the selected character</h3>
                     <div class="tile-row">
-                        <div class="tile"><span>token emb</span><canvas id="tile-tok" class="pix" width="8" height="8"></canvas></div>
-                        <div class="tile"><span>+ position</span><canvas id="tile-pos" class="pix" width="8" height="8"></canvas></div>
-                        <div class="tile"><span>mlp acts</span><canvas id="tile-mlp" class="pix" width="16" height="16"></canvas></div>
+                        <figure><canvas id="tile-tok" class="pix plot" width="8" height="8"></canvas><figcaption>Its 64 numbers</figcaption></figure>
+                        <figure><canvas id="tile-pos" class="pix plot" width="8" height="8"></canvas><figcaption>Its position’s 64</figcaption></figure>
+                        <figure><canvas id="tile-mlp" class="pix plot" width="16" height="16"></canvas><figcaption>256 activations in this layer</figcaption></figure>
                     </div>
-                    <p class="note">64 numbers per token drawn as 8&times;8 tiles — click any chip above to inspect it, and to ring its character on the embedding map below.</p>
                 </div>
             </div>
-        </section>
-    </div>
-
-    <div class="row">
-        <section class="panel emb-panel">
-            <h2>the embedding space — 65 characters, projected to 2-D</h2>
-            <canvas id="emb-map" width="640" height="420"></canvas>
-            <p class="note">PCA of the learned 64-d character embeddings, computed here at load. Characters the model treats similarly sit together — vowels, digits, punctuation. Hover a character for its neighbors, or click a token chip above to ring it here.</p>
-        </section>
-
-        <section class="panel cos-panel">
-            <h2>cosine similarity — the geometry attention runs on</h2>
-            <div class="cos-picks">
-                <label class="field"><span class="field-k">character A</span><select id="cos-a"></select></label>
-                <label class="field"><span class="field-k">character B</span><select id="cos-b"></select></label>
             </div>
-            <canvas id="cos-view" width="360" height="260"></canvas>
-            <div class="arith" id="cos-read"></div>
-            <p class="note">the drawn angle is the true 64-dimensional angle between the two embedding vectors. Attention scores are scaled dot products &mdash; q&middot;k = |q||k|cos&theta; &mdash; so "similar direction" is literally what a head pays attention to.</p>
-        </section>
-    </div>
+        </div>
+    </section>
+
+    <section class="section space">
+        <div>
+            <h2>What it learned about characters</h2>
+            <p class="note">The 64 numbers of all 65 characters, flattened onto a page with PCA. Characters the model treats alike end up near each other: <span class="c-lower">lowercase</span>, <span class="c-upper">capitals</span>, <span class="c-digit">digits</span> and punctuation. <span class="by-mouse">Point at</span><span class="by-touch">Tap</span> one for its nearest neighbors. The ring marks the character selected above.</p>
+            <canvas id="emb-map" class="plot" role="img" aria-label="Map of the 65 characters, similar ones close together"></canvas>
+        </div>
+        <div>
+            <h2>The angle between two</h2>
+            <p class="note">This is the true angle between the two characters in 64 dimensions. Attention works the same way: the closer a query points to a key, the more attention that position gets.</p>
+            <div class="field-pair">
+                <label class="field"><span class="field-k">First character</span><select id="cos-a"></select></label>
+                <label class="field"><span class="field-k">Second character</span><select id="cos-b"></select></label>
+            </div>
+            <canvas id="cos-view" class="plot" role="img" aria-label="Two arrows at the angle between the characters"></canvas>
+            <p class="math" id="cos-read"></p>
+        </div>
+    </section>
 </main>
 
 <footer class="foot">
-    <span>real weights &middot; real attention &middot; <a href="./index.html">all networks</a> &middot; <a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">source</a></span>
+    <p><a href="https://github.com/JadenB9/NNvisual" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>.</p>
 </footer>
 
-<script type="module" src="./js/pages/transformer.js"></script>
+<script type="module" src="./js/pages/transformer.js?v=8"></script>
 </body>
 </html>

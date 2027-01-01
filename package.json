@@ -7,6 +7,7 @@
     "scripts": {
         "test": "node --test",
         "lint": "eslint .",
+        "figures": "node scripts/home-figures.mjs",
         "serve": "python3 -m http.server 4173 -d public"
     },
     "repository": {

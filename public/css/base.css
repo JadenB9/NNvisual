@@ -1,185 +1,172 @@
-/* NNvisual — shared chrome and the j4den.com design tokens. Every page keeps
-   this dark theme; per-page css builds on top. */
+/* NNvisual, in the plain black of the rest of j4den.com: one mono face, thin
+   gray lines, and color only where it means something (green pushes a neuron
+   up, red pushes it down). Dark is the default; data-theme on <html> picks the
+   set, put there before paint by js/theme-boot.js. The canvases read these
+   same names, see js/ui/theme.js. */
 
+@font-face { font-family: "Plex Sans"; src: url("../fonts/plex-sans.woff2") format("woff2"); font-weight: 100 700; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/space-grotesk.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
 @font-face {
-    font-family: "Space Grotesk";
-    src: url("../fonts/space-grotesk-700.woff2") format("woff2");
-    font-weight: 700;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Space Grotesk";
-    src: url("../fonts/space-grotesk-500.woff2") format("woff2");
-    font-weight: 500;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Plex Sans";
-    src: url("../fonts/ibm-plex-sans-400.woff2") format("woff2");
-    font-weight: 400;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Plex Sans";
-    src: url("../fonts/ibm-plex-sans-600.woff2") format("woff2");
-    font-weight: 600;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Plex Mono";
-    src: url("../fonts/ibm-plex-mono-400.woff2") format("woff2");
-    font-weight: 400;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "Plex Mono";
-    src: url("../fonts/ibm-plex-mono-500.woff2") format("woff2");
-    font-weight: 500;
+    font-family: "JetBrains Mono";
+    src: url("../fonts/jetbrains-mono.woff2") format("woff2");
+    font-weight: 100 800;
     font-display: swap;
 }
 
 :root {
-    --bg: #0e1011;
-    --surface: #141719;
-    --surface-2: #1a1e21;
-    --surface-3: #21262a;
-    --border: #24292d;
-    --border-strong: #333a40;
-    --text: #cfccc4;
-    --text-bright: #eeebe3;
-    --muted: #8f8b83;
-    --faint: #5f5c55;
-    --accent: #ffffff;
-    --ok: #6a9955;
-    --err: #c25b4e;
-    --link-blue: #86c3d6;
+    color-scheme: dark;
+    --page: #181a1b;
+    --bg: #121415;              /* inside a plot */
+    --surface: #1d2021;
+    --surface-2: #25292a;
+    --border: #363b3d;
+    --border-strong: #575e61;   /* control outlines and plot frames */
+    --text: #cac5be;
+    --text-bright: #e8e5e1;
+    --muted: #a9a297;
+    --faint: #a09a90;
+    --ok: #5fbf6a;              /* positive weights */
+    --err: #f0705f;             /* negative weights */
+    --ink: #f2f2f2;             /* what a pixel of value 1 is drawn with */
+    --mark: #ffffff;            /* the thing picked, in a drawing */
+    --lower: #8fb8dc;           /* kinds of character on the map */
+    --gold: #d6b25c;
+    --overlay: rgba(24, 26, 27, 0.94);
 
-    --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
-    --sans: "Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --mono: "Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: "Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --display: "Space Grotesk", "Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --radius: 6px;
+}
 
-    --bevel: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+[data-theme="light"] {
+    color-scheme: light;
+    --page: #ffffff;
+    --bg: #ffffff;
+    --surface: #f6f6f6;
+    --surface-2: #ececec;
+    --border: #dcdcdc;
+    --border-strong: #a3a3a3;
+    --text: #303030;
+    --text-bright: #0a0a0a;
+    --muted: #636363;
+    --faint: #6b6b6b;
+    --ok: #1f7a2e;
+    --err: #b32614;
+    --ink: #0a0a0a;
+    --mark: #0a0a0a;
+    --lower: #1c5d99;
+    --gold: #7d5e00;
+    --overlay: rgba(255, 255, 255, 0.94);
+}
+/* the third choice of the switch: black instead of gray */
+@media screen {
+    :root[data-shade="black"]:not([data-theme="light"]) {
+        --page: #0a0a0a; --bg: #000000; --surface: #121212; --surface-2: #1c1c1c; --border: #262626;
+        --border-strong: #454545; --text: #cfcfcf; --text-bright: #fafafa; --muted: #949494;
+        --faint: #8a8a8a; --overlay: rgba(10, 10, 10, 0.94);
+    }
 }
 
 * { box-sizing: border-box; }
 
-html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 15px;
-    line-height: 1.5;
-}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 15px/1.6 var(--sans);
 }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.01em; }
 
-/* ---------- topbar ---------- */
+a { color: var(--text-bright); text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: var(--border-strong); }
+@media (hover: hover) { a:hover { text-decoration-color: currentColor; } }
 
-.topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-}
+h1, h2, h3 { margin: 0; color: var(--text-bright); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+h1 { font-size: 24px; letter-spacing: -0.02em; }
+h2 { font-size: 17px; }
+h3 { font-size: 15px; }
 
-.brand {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-    color: inherit;
-    text-decoration: none;
-}
+canvas { display: block; }
 
-.logo {
-    width: 10px;
-    height: 10px;
-    align-self: center;
-    background: var(--text-bright);
-    clip-path: var(--bevel);
-}
+[hidden] { display: none !important; }
 
-.brand-name {
-    font-family: var(--display);
-    font-weight: 700;
-    font-size: 18px;
-    color: var(--text-bright);
-    letter-spacing: 0.01em;
-}
+:focus-visible { outline: 2px solid var(--text-bright); outline-offset: 2px; }
 
-.brand-sub {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--faint);
-    white-space: nowrap;
-}
+/* ---------- header ---------- */
 
-.top-links {
+.site {
     display: flex;
     align-items: center;
-    gap: 14px;
-    font-family: var(--mono);
-    font-size: 12px;
+    gap: 4px 28px;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 16px 28px 14px;
+    font-size: 15px;
+    line-height: 1.4;
 }
 
-.top-links a {
-    color: var(--muted);
-    text-decoration: none;
-    border: 1px solid var(--border-strong);
-    padding: 4px 10px;
-    transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
+.site a { color: var(--text); text-decoration: none; }
+@media (hover: hover) { .site a:hover { text-decoration: underline; } }
+
+.site .name { font-weight: 700; font-size: 16px; color: var(--text-bright); }
+
+.site nav { display: flex; gap: 22px; }
+
+.site nav a { padding: 4px 0; border-bottom: 1px solid transparent; color: var(--muted); }
+@media (hover: hover) { .site nav a:hover { color: var(--text-bright); text-decoration: none; } }
+.site nav a[aria-current] { color: var(--text-bright); border-bottom-color: var(--text-bright); }
+
+.site .out { margin-left: auto; }
+
+.theme-btn {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
 }
 
-.top-links a:hover {
-    color: var(--text-bright);
-    border-color: var(--muted);
-}
+@media (hover: hover) { .theme-btn:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---------- footer ---------- */
 
 .foot {
-    padding: 12px 20px 18px;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--faint);
-    text-align: center;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 28px 56px;
+    color: var(--muted);
+    font-size: 14px;
 }
 
-.foot a { color: var(--link-blue); text-decoration: none; }
-.foot a:hover { text-decoration: underline; }
-
-/* ---------- shared bits ---------- */
-
-/* one visible focus ring for keyboard users on every control */
-:focus-visible {
-    outline: 2px solid var(--link-blue);
-    outline-offset: 2px;
-}
+.foot::before { content: ""; display: block; margin-bottom: 18px; border-top: 1px solid var(--border); }
+.foot p { margin: 0 0 4px; max-width: 90ch; }
 
 @media (max-width: 640px) {
-    .brand-sub { display: none; }
+    h1 { font-size: 21px; }
+    .site { flex-wrap: wrap; padding: 6px 16px 8px; gap: 0 20px; }
+    .site a, .theme-btn { padding: 11px 0; }
+    .site nav { order: 1; flex-basis: 100%; justify-content: space-between; gap: 12px; }
+    .site nav a { padding: 11px 0 9px; }
+    .foot { padding: 0 16px 60px; }
+}
+
+@media (pointer: coarse) {
+    .site { padding-top: 6px; padding-bottom: 6px; }
+    .site a, .theme-btn { padding: 11px 0; }
+    .site nav a { min-width: 44px; padding: 12px 0 10px; text-align: center; }
+    .foot a { padding: 12px 0; }
+}
+
+/* the same hint, worded for a mouse or for a finger */
+.by-touch { display: none; }
+@media (pointer: coarse) {
+    .by-mouse { display: none; }
+    .by-touch { display: revert; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-delay: 0s !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
 }

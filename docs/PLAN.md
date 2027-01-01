@@ -16,13 +16,13 @@ backward pass executed in the page.
    binaries, and verified in CI against golden fixtures the trainers emit.
 4. **The user can always touch it.** Draw the input, edit the architecture, train on
    your own handwriting, drag the latent point, change the temperature.
-5. **Keep the j4den theme.** Dark surface palette, Space Grotesk / Plex Sans / Plex
-   Mono, muted greens/reds for signed values.
+5. **Look like a page of plots.** STIX Two for text and math, Atkinson for controls and
+   labels, real axes, green and red for signed values, in light and dark.
 
 ## Site map
 
 ```
-index.html        chooser — "Visualize a neural network:" (4 cards, per mock)
+index.html        chooser: four figures drawn from the models' own numbers
 mlp.html          Simple classification — Perceptron / MLP
 cnn.html          Image detection — CNN
 transformer.html  Language models — Transformer
